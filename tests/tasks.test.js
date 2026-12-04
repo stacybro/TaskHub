@@ -30,7 +30,7 @@ test('create, list, update, complete, backup, and restart', async t => {
   assert.equal(completed.status, 'completed');
   assert.equal(completed.revision, 3);
   assert.deepEqual(await new TaskHub(new JsonFileStore(path)).list(), [completed]);
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 3);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 5);
   assert.equal((await readFile(path + '.bak', 'utf8')).includes('2 percent'), true);
 });
 
@@ -53,6 +53,55 @@ test('every write is idempotent and rejects operation ID reuse with different ar
   assert.equal((await hub.list())[0].revision, 3);
 });
 
+test('named lists group tasks and migrate version 4 data', async t => {
+  const { hub, path } = await fixture(t);
+  const task = await hub.create({ operationId: randomUUID(), title: 'Existing task' });
+  const original = JSON.parse(await readFile(path, 'utf8'));
+  await writeFile(path, JSON.stringify({ ...original, version: 4, lists: undefined,
+    tasks: original.tasks.map(({ listId: _listId, ...rest }) => rest) }));
+  assert.deepEqual((await hub.snapshot()).lists, []);
+  assert.equal((await hub.list())[0].listId, null);
+  const operationId = randomUUID();
+  const created = await hub.createList({ operationId, name: ' Errands ' });
+  assert.equal(created.name, 'Errands');
+  assert.deepEqual(await hub.createList({ operationId, name: 'Errands' }), created);
+  await assert.rejects(hub.createList({ operationId, name: 'Other' }), { code: 'OPERATION_ID_REUSED' });
+  await assert.rejects(hub.createList({ operationId: randomUUID(), name: 'errands' }), { code: 'ALREADY_EXISTS' });
+  await assert.rejects(hub.createList({ operationId: randomUUID(), name: ' ' }), { code: 'INVALID_INPUT' });
+  const assigned = await hub.update({ operationId: randomUUID(), id: task.id, expectedRevision: task.revision, listId: created.id });
+  assert.equal(assigned.listId, created.id);
+  const second = await hub.create({ operationId: randomUUID(), title: 'Other', listId: created.id });
+  assert.equal(second.listId, created.id);
+  await assert.rejects(hub.create({ operationId: randomUUID(), title: 'Bad list', listId: randomUUID() }), { code: 'NOT_FOUND' });
+  await assert.rejects(hub.update({ operationId: randomUUID(), id: second.id, expectedRevision: 1, listId: randomUUID() }), { code: 'NOT_FOUND' });
+  const unassigned = await hub.update({ operationId: randomUUID(), id: second.id, expectedRevision: 1, listId: null });
+  assert.equal(unassigned.listId, null);
+  const restarted = new TaskHub(new JsonFileStore(path));
+  assert.deepEqual((await restarted.snapshot()).lists, [created]);
+  assert.deepEqual((await restarted.list()).map(item => item.listId), [created.id, null]);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 5);
+  const invalid = JSON.parse(await readFile(path, 'utf8'));
+  invalid.lists.push({ id: randomUUID(), name: 'ERRANDS' });
+  await writeFile(path, JSON.stringify(invalid));
+  await assert.rejects(restarted.snapshot(), { code: 'DATA_CORRUPT' });
+  invalid.lists.pop(); invalid.tasks[0].listId = randomUUID();
+  await writeFile(path, JSON.stringify(invalid));
+  await assert.rejects(restarted.snapshot(), { code: 'DATA_CORRUPT' });
+});
+
+test('intermediate version 5 tasks without listId load as No list', async t => {
+  const { hub, path } = await fixture(t);
+  const task = await hub.create({ operationId: randomUUID(), title: 'Existing task' });
+  const stored = JSON.parse(await readFile(path, 'utf8'));
+  delete stored.tasks[0].listId;
+  delete stored.operations[Object.keys(stored.operations)[0]].result.listId;
+  await writeFile(path, JSON.stringify(stored));
+  assert.equal((await hub.list())[0].listId, null);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).tasks[0].listId, undefined);
+  await hub.update({ operationId: randomUUID(), id: task.id, expectedRevision: 1, notes: 'Migrated' });
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).tasks[0].listId, null);
+});
+
 test('stale revisions conflict without overwriting and missing IDs fail', async t => {
   const { hub } = await fixture(t);
   const task = await hub.create({ operationId: randomUUID(), title: 'A' });
@@ -63,17 +112,67 @@ test('stale revisions conflict without overwriting and missing IDs fail', async 
   assert.equal((await hub.list())[0].title, 'B');
 });
 
+test('manual order survives restart, completion, reopening, and stale reorder attempts', async t => {
+  const { hub, path } = await fixture(t);
+  const a = await hub.create({ operationId: randomUUID(), title: 'A' });
+  const b = await hub.create({ operationId: randomUUID(), title: 'B' });
+  const c = await hub.create({ operationId: randomUUID(), title: 'C' });
+  const before = await hub.snapshot();
+  const operationId = randomUUID();
+  const input = { operationId, id: c.id, beforeId: a.id, expectedStoreRevision: before.storeRevision };
+  assert.equal((await hub.reorder(input)).id, c.id);
+  assert.deepEqual((await hub.list()).map(task => task.title), ['C', 'A', 'B']);
+  assert.equal((await hub.reorder(input)).id, c.id);
+  await assert.rejects(hub.reorder({ ...input, beforeId: b.id }), { code: 'OPERATION_ID_REUSED' });
+  await assert.rejects(hub.reorder({ operationId: randomUUID(), id: b.id, beforeId: c.id,
+    expectedStoreRevision: before.storeRevision }), { code: 'CONFLICT' });
+  assert.deepEqual((await new TaskHub(new JsonFileStore(path)).list()).map(task => task.title), ['C', 'A', 'B']);
+  const completed = await hub.complete({ operationId: randomUUID(), id: a.id, expectedRevision: a.revision });
+  await assert.rejects(hub.reorder({ operationId: randomUUID(), id: a.id, beforeId: b.id,
+    expectedStoreRevision: (await hub.snapshot()).storeRevision }), { code: 'INVALID_INPUT' });
+  await hub.reopen({ operationId: randomUUID(), id: a.id, expectedRevision: completed.revision });
+  assert.deepEqual((await hub.list()).map(task => task.title), ['C', 'A', 'B']);
+  assert.equal((await hub.list()).find(task => task.id === c.id).revision, c.revision);
+});
+
+test('version 4 rejects missing or duplicate task order', async t => {
+  const { hub, path } = await fixture(t);
+  const task = await hub.create({ operationId: randomUUID(), title: 'A' });
+  const doc = JSON.parse(await readFile(path, 'utf8'));
+  await writeFile(path, JSON.stringify({ ...doc, taskOrder: [] }));
+  await assert.rejects(hub.list(), { code: 'DATA_CORRUPT' });
+  await writeFile(path, JSON.stringify({ ...doc, taskOrder: [task.id, task.id] }));
+  await assert.rejects(hub.list(), { code: 'DATA_CORRUPT' });
+});
+
+test('version 3 gains the previous Board order on the next write', async t => {
+  const { hub, path } = await fixture(t);
+  const stamp = '2026-11-07T10:00:00.000Z';
+  const later = { id: randomUUID(), title: 'Later', notes: '', dueDate: '2026-12-20', dueTime: null,
+    status: 'open', revision: 1, createdAt: stamp, updatedAt: stamp };
+  const sooner = { ...later, id: randomUUID(), title: 'Sooner', dueDate: '2026-12-10' };
+  const original = { version: 3, storeRevision: 0, tasks: [later, sooner], operations: {} };
+  await writeFile(path, JSON.stringify(original));
+  assert.deepEqual((await hub.list()).map(task => task.title), ['Sooner', 'Later']);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 3);
+  await hub.update({ operationId: randomUUID(), id: later.id, expectedRevision: 1, notes: 'edited' });
+  const stored = JSON.parse(await readFile(path, 'utf8'));
+  assert.equal(stored.version, 5);
+  assert.deepEqual(stored.taskOrder, [sooner.id, later.id]);
+  assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).version, 3);
+});
+
 test('version 1 is read and migrated on first successful write, preserving fields', async t => {
   const { hub, path } = await fixture(t);
   const old = { id: randomUUID(), title: 'Old', notes: '', dueDate: null, status: 'open',
     createdAt: '2026-11-07T10:00:00.000Z', updatedAt: '2026-11-07T10:00:00.000Z' };
   const source = JSON.stringify({ version: 1, tasks: [old] });
   await writeFile(path, source);
-  assert.deepEqual(await hub.list(), [{ ...old, dueTime: null, revision: 1 }]);
+  assert.deepEqual(await hub.list(), [{ ...old, dueTime: null, listId: null, revision: 1 }]);
   assert.equal(await readFile(path, 'utf8'), source);
   await hub.complete({ operationId: randomUUID(), id: old.id, expectedRevision: 1 });
   const stored = JSON.parse(await readFile(path, 'utf8'));
-  assert.equal(stored.version, 3);
+  assert.equal(stored.version, 5);
   assert.equal(stored.tasks[0].id, old.id);
   assert.equal(stored.tasks[0].createdAt, old.createdAt);
   assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).version, 1);
@@ -94,7 +193,7 @@ test('version 2 migration preserves date-only task and operation retry', async t
   assert.deepEqual(await hub.create({ operationId, title: task.title, dueDate: task.dueDate }), task);
   const updated = await hub.update({ operationId: randomUUID(), id: task.id, expectedRevision: 1, dueTime: '14:30' });
   assert.equal(updated.dueTime, '14:30');
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 3);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 5);
   assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).version, 2);
   assert.deepEqual(await hub.create({ operationId, title: task.title, dueDate: task.dueDate }), task);
 });
@@ -174,7 +273,7 @@ test('validation, lock conflict, and persistence failure', async t => {
 test('uncertain outcome resolves from persisted operation or remains explicit', async () => {
   const operationId = randomUUID();
   const saved = { id: randomUUID(), title: 'Recovered' };
-  let document = { version: 2, storeRevision: 0, tasks: [], operations: {} };
+  let document = { version: 4, storeRevision: 0, tasks: [], taskOrder: [], operations: {} };
   let persist = true;
   const store = {
     async read() { return document; },
@@ -186,7 +285,7 @@ test('uncertain outcome resolves from persisted operation or remains explicit', 
   const hub = new TaskHub(store, { id: () => saved.id });
   const recovered = await hub.create({ operationId, title: 'Recovered' });
   assert.equal(recovered.id, saved.id);
-  document = { version: 2, storeRevision: 0, tasks: [], operations: {} };
+  document = { version: 4, storeRevision: 0, tasks: [], taskOrder: [], operations: {} };
   persist = false;
   await assert.rejects(hub.create({ operationId: randomUUID(), title: 'Not confirmed' }), { code: 'OUTCOME_UNKNOWN' });
 });

@@ -1,0 +1,12 @@
+{
+  "name": "taskhub-local",
+  "interface": { "displayName": "TaskHub Local" },
+  "plugins": [
+    {
+      "name": "taskhub-board",
+      "source": { "source": "local", "path": "./plugins/taskhub-board" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

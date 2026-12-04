@@ -11,9 +11,10 @@ foreach ($name in $required) {
   if (-not $taskhub.transport.env.$name) { throw "TaskHub is missing $name" }
 }
 $boardPath = (Resolve-Path (Join-Path $PSScriptRoot 'server.js')).Path
-$existing = $servers | Where-Object { $_.name -eq 'taskhub_board' }
-if ($existing) { codex mcp remove taskhub_board | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Could not remove old board registration' } }
-$arguments = @('mcp', 'add', 'taskhub_board')
+$registration = 'taskhub_board_v12'
+$existing = $servers | Where-Object { $_.name -eq $registration }
+if ($existing) { codex mcp remove $registration | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Could not remove old board registration' } }
+$arguments = @('mcp', 'add', $registration)
 foreach ($name in $required) { $arguments += @('--env', "${name}=$($taskhub.transport.env.$name)") }
 $arguments += @('--', 'node', $boardPath)
 & codex @arguments | Out-Null

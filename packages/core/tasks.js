@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { TaskHubError, normalizeCreate, normalizeUpdate, uuid, revision } from './validation.js';
+import { TaskHubError, normalizeCreate, normalizeUpdate, normalizeListName, uuid, revision } from './validation.js';
 
 export class TaskHub {
   constructor(store, { now = () => new Date().toISOString(), id = randomUUID } = {}) {
@@ -7,15 +7,35 @@ export class TaskHub {
     this.now = now;
     this.id = id;
   }
-  async list() { return (await this.store.read()).tasks; }
+  async snapshot() {
+    const doc = await this.store.read();
+    const byId = new Map(doc.tasks.map(task => [task.id, task]));
+    return { tasks: doc.taskOrder.map(id => byId.get(id)), lists: doc.lists, storeRevision: doc.storeRevision };
+  }
+  async list() { return (await this.snapshot()).tasks; }
+  async createList({ operationId, name, ...extra }) {
+    if (Object.keys(extra).length) throw new TaskHubError('INVALID_INPUT', 'Unsupported input field');
+    operationId = uuid(operationId, 'operationId');
+    name = normalizeListName(name);
+    return this.write(operationId, 'createList', { name }, doc => {
+      if (doc.lists.some(list => list.name.toLocaleLowerCase() === name.toLocaleLowerCase()))
+        throw new TaskHubError('ALREADY_EXISTS', 'A list with this name already exists');
+      const list = { id: this.id(), name };
+      doc.lists.push(list);
+      return list;
+    });
+  }
   async create({ operationId, ...input }) {
     operationId = uuid(operationId, 'operationId');
     const args = normalizeCreate(input);
     return this.write(operationId, 'create', args, doc => {
       const stamp = this.now();
-      const task = { id: this.id(), ...args, dueTime: args.dueTime ?? null,
+      if (args.listId && !doc.lists.some(list => list.id === args.listId))
+        throw new TaskHubError('NOT_FOUND', 'List not found');
+      const task = { id: this.id(), ...args, listId: args.listId ?? null, dueTime: args.dueTime ?? null,
         status: 'open', revision: 1, createdAt: stamp, updatedAt: stamp };
       doc.tasks.push(task);
+      doc.taskOrder.push(task.id);
       return task;
     });
   }
@@ -25,6 +45,8 @@ export class TaskHub {
     const args = { id, expectedRevision, ...changes };
     return this.write(operationId, 'update', args, doc => {
       const index = findTask(doc, id, expectedRevision);
+      if (changes.listId && !doc.lists.some(list => list.id === changes.listId))
+        throw new TaskHubError('NOT_FOUND', 'List not found');
       const task = { ...doc.tasks[index], ...changes,
         dueTime: changes.dueDate === null ? null :
           (Object.hasOwn(changes, 'dueTime') ? changes.dueTime : doc.tasks[index].dueTime),
@@ -58,6 +80,28 @@ export class TaskHub {
         { ...current, status: 'open', revision: current.revision + 1, updatedAt: this.now() };
       doc.tasks[index] = task;
       return task;
+    });
+  }
+  async reorder({ operationId, id, beforeId, expectedStoreRevision, ...extra }) {
+    if (Object.keys(extra).length) throw new TaskHubError('INVALID_INPUT', 'Unsupported input field');
+    operationId = uuid(operationId, 'operationId'); id = uuid(id, 'id');
+    if (beforeId !== null) beforeId = uuid(beforeId, 'beforeId');
+    if (!Number.isSafeInteger(expectedStoreRevision) || expectedStoreRevision < 0)
+      throw new TaskHubError('INVALID_INPUT', 'expectedStoreRevision must be a nonnegative integer');
+    if (beforeId === id) throw new TaskHubError('INVALID_INPUT', 'A task cannot be moved before itself');
+    const args = { id, beforeId, expectedStoreRevision };
+    return this.write(operationId, 'reorder', args, doc => {
+      if (doc.storeRevision !== expectedStoreRevision)
+        throw new TaskHubError('CONFLICT', 'Task list changed since it was displayed');
+      const moved = doc.tasks.find(task => task.id === id);
+      const anchor = beforeId === null ? null : doc.tasks.find(task => task.id === beforeId);
+      if (!moved || (beforeId !== null && !anchor)) throw new TaskHubError('NOT_FOUND', 'Task not found');
+      if (moved.status !== 'open' || (anchor && anchor.status !== 'open'))
+        throw new TaskHubError('INVALID_INPUT', 'Only open tasks can be reordered');
+      doc.taskOrder = doc.taskOrder.filter(taskId => taskId !== id);
+      const index = beforeId === null ? doc.taskOrder.length : doc.taskOrder.indexOf(beforeId);
+      doc.taskOrder.splice(index, 0, id);
+      return moved;
     });
   }
   async write(operationId, kind, args, apply) {

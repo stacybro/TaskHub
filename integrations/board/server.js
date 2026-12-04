@@ -41,10 +41,10 @@ if (mode === 'local') {
 }
 const tasks = new TaskHub(store);
 
-const uri = 'ui://taskhub/board-v7.html';
+const uri = 'ui://taskhub/board-v12.html';
 const component = readFileSync(new URL('./widget.bundle.js', import.meta.url), 'utf8');
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TaskHub</title></head>
-<body><main class="app-shell"><header class="app-header"><div class="logo"><svg class="logo-icon" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#285a51"/><path d="m8 11.5 2.2 2.2 3.8-4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 11.5h6M8 21h16" fill="none" stroke="#d9924c" stroke-width="2" stroke-linecap="round"/></svg>TaskHub</div><div class="header-actions"><span id="status" role="status">Connecting…</span><button id="refresh" type="button" aria-label="Refresh tasks" title="Refresh tasks">↻</button><span id="open-count" class="count" aria-label="Open task count">0</span></div></header>
+<body><main class="app-shell"><header class="app-header"><div class="logo"><svg class="logo-icon" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#285a51"/><path d="m8 11.5 2.2 2.2 3.8-4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 11.5h6M8 21h16" fill="none" stroke="#d9924c" stroke-width="2" stroke-linecap="round"/></svg>TaskHub</div><div class="header-actions"><span id="status" role="status">Connecting…</span><div class="filter-wrap"><button id="filter-lists" class="filter-button" type="button" aria-label="Filter tasks by list" title="Filter tasks by list" aria-expanded="false" aria-controls="lists"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16l-6.5 7.5V19l-3 1v-6.5L4 6Z"/></svg></button><div id="lists" class="named-lists" aria-label="Filter tasks by list" hidden></div></div><button id="refresh" type="button" aria-label="Refresh tasks" title="Refresh tasks">↻</button><span id="open-count" class="count" aria-label="Open task count">0</span></div></header>
 <div class="workspace"><aside class="task-pane"><div id="items" class="task-list" aria-live="polite"></div><button id="add-task" class="add-button" type="button"><span>＋</span> Add task</button><button id="history" class="history-button" type="button">Task History <span id="completed-count">0</span></button></aside>
 <article id="detail" class="detail-pane"></article></div></main>
 <script type="module">${component}</script></body></html>`;
@@ -64,8 +64,8 @@ serveStdio(() => {
     inputSchema: {}
   }, async () => {
     try {
-      const data = await tasks.list();
-      const body = { ok: true, data };
+      const snapshot = await tasks.snapshot();
+      const body = { ok: true, data: snapshot.tasks, lists: snapshot.lists, storeRevision: snapshot.storeRevision };
       return { structuredContent: body, content: [{ type: 'text', text: JSON.stringify(body) }] };
     } catch (error) {
       const safe = error instanceof TaskHubError ? error :
@@ -75,9 +75,37 @@ serveStdio(() => {
         content: [{ type: 'text', text: JSON.stringify(body) }] };
     }
   });
+  server.registerTool('board_create_list', {
+    description: 'Create an empty named list only after the user submits the board form.',
+    inputSchema: z.object({ operationId: z.unknown(), name: z.unknown() }).strict()
+  }, async input => {
+    try {
+      const data = await tasks.createList(input);
+      const body = { ok: true, data };
+      return { structuredContent: body, content: [{ type: 'text', text: JSON.stringify(body) }] };
+    } catch (error) {
+      const safe = error instanceof TaskHubError ? error : new TaskHubError('STORAGE_ERROR', 'Could not create the list');
+      const body = { ok: false, error: { code: safe.code, message: safe.message } };
+      return { isError: true, structuredContent: body, content: [{ type: 'text', text: JSON.stringify(body) }] };
+    }
+  });
+  server.registerTool('board_reorder_task', {
+    description: 'Reorder an open task only after an explicit drag or move control in the board. Requires the displayed store revision and a stable operation ID.',
+    inputSchema: z.object({ operationId: z.unknown(), id: z.unknown(), beforeId: z.unknown(), expectedStoreRevision: z.unknown() }).strict()
+  }, async input => {
+    try {
+      const data = await tasks.reorder(input);
+      const body = { ok: true, data };
+      return { structuredContent: body, content: [{ type: 'text', text: JSON.stringify(body) }] };
+    } catch (error) {
+      const safe = error instanceof TaskHubError ? error : new TaskHubError('STORAGE_ERROR', 'Could not reorder the task');
+      const body = { ok: false, error: { code: safe.code, message: safe.message, ...safe.details } };
+      return { isError: true, structuredContent: body, content: [{ type: 'text', text: JSON.stringify(body) }] };
+    }
+  });
   server.registerTool('board_create_task', {
     description: 'Create a task only when the user submits the board form. Never create examples or hypothetical tasks.',
-    inputSchema: z.object({ operationId: z.unknown(), title: z.unknown(), notes: z.unknown().optional(), dueDate: z.unknown().optional(), dueTime: z.unknown().optional() }).strict()
+    inputSchema: z.object({ operationId: z.unknown(), title: z.unknown(), notes: z.unknown().optional(), dueDate: z.unknown().optional(), dueTime: z.unknown().optional(), listId: z.unknown().optional() }).strict()
   }, async input => {
     try {
       const data = await tasks.create(input);
@@ -91,7 +119,7 @@ serveStdio(() => {
   });
   server.registerTool('board_update_task', {
     description: 'Update a task only when the user submits the board edit form. Requires the displayed task revision and stable operation ID.',
-    inputSchema: z.object({ operationId: z.unknown(), id: z.unknown(), expectedRevision: z.unknown(), title: z.unknown(), notes: z.unknown(), dueDate: z.unknown(), dueTime: z.unknown().optional() }).strict()
+    inputSchema: z.object({ operationId: z.unknown(), id: z.unknown(), expectedRevision: z.unknown(), title: z.unknown(), notes: z.unknown(), dueDate: z.unknown(), dueTime: z.unknown().optional(), listId: z.unknown().optional() }).strict()
   }, async input => {
     try {
       const data = await tasks.update(input);

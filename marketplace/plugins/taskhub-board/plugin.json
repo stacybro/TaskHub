@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "taskhub-board",
+  "version": "0.1.1",
+  "description": "Open and manage the local TaskHub board in Codex.",
+  "author": { "name": "TaskHub" },
+  "license": "MIT",
+  "keywords": ["tasks", "board", "productivity"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "TaskHub Board",
+        "shortDescription": "View and manage TaskHub tasks",
+        "longDescription": "Open the TaskHub board and manage tasks in the configured TaskHub Drive store.",
+        "developerName": "TaskHub",
+        "category": "Productivity",
+        "capabilities": ["Interactive", "Read", "Write"],
+        "defaultPrompt": ["Show my TaskHub board"],
+        "brandColor": "#285A51"
+      }
+    }
+  }
+}

@@ -46,6 +46,7 @@ const title = z.unknown().describe('Nonempty title, at most 200 characters');
 const notes = z.unknown().describe('Text, at most 10000 characters');
 const dueDate = z.unknown().describe('Real YYYY-MM-DD date or null');
 const dueTime = z.unknown().describe('Optional local 24-hour HH:mm time or null; requires dueDate');
+const listId = z.unknown().describe('List UUID from list_lists, or null for No list');
 
 function response(body, isError = false) {
   return { isError, content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body };
@@ -67,14 +68,21 @@ serveStdio(() => {
     description: 'List saved TaskHub tasks, including their current revisions. Read only.',
     inputSchema: z.object({})
   }, handler(() => tasks.list()));
+  server.registerTool('list_lists', {
+    description: 'List saved named lists. Read only.', inputSchema: z.object({})
+  }, handler(async () => (await tasks.snapshot()).lists));
+  server.registerTool('create_list', {
+    description: 'Create a named list only on explicit user request. Generate a stable UUID operationId for retries.',
+    inputSchema: z.object({ operationId, name: z.unknown() }).strict()
+  }, handler(input => tasks.createList(input)));
   server.registerTool('create_task', {
     description: 'Create a task ONLY on explicit user request. Never create examples. Generate a UUID operationId once per requested write and reuse it on retries.',
-    inputSchema: z.object({ operationId, title, notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional() }).passthrough()
+    inputSchema: z.object({ operationId, title, notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), listId: listId.optional() }).passthrough()
   }, handler(input => tasks.create(input)));
   server.registerTool('update_task', {
     description: 'Update a task after an explicit request. First list tasks to obtain expectedRevision. Generate a UUID operationId once and reuse it on retries. On conflict, do not overwrite.',
     inputSchema: z.object({ operationId, id: taskId, expectedRevision, title: title.optional(),
-      notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional() }).passthrough()
+      notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), listId: listId.optional() }).passthrough()
   }, handler(input => tasks.update(input)));
   server.registerTool('complete_task', {
     description: 'Complete a task after an explicit request. First list tasks to obtain expectedRevision. Generate a UUID operationId once and reuse it on retries. On conflict, do not overwrite.',
