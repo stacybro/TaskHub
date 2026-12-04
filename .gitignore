@@ -1,0 +1,4 @@
+node_modules/
+.taskhub/
+integrations/board/widget.bundle.js
+*.log
