@@ -33,6 +33,7 @@ export class TaskHub {
       if (args.listId && !doc.lists.some(list => list.id === args.listId))
         throw new TaskHubError('NOT_FOUND', 'List not found');
       const task = { id: this.id(), ...args, listId: args.listId ?? null, dueTime: args.dueTime ?? null,
+        startDate: args.startDate ?? null, startTime: args.startTime ?? null,
         status: 'open', revision: 1, createdAt: stamp, updatedAt: stamp };
       doc.tasks.push(task);
       doc.taskOrder.push(task.id);
@@ -50,8 +51,11 @@ export class TaskHub {
       const task = { ...doc.tasks[index], ...changes,
         dueTime: changes.dueDate === null ? null :
           (Object.hasOwn(changes, 'dueTime') ? changes.dueTime : doc.tasks[index].dueTime),
+        startTime: changes.startDate === null ? null :
+          (Object.hasOwn(changes, 'startTime') ? changes.startTime : doc.tasks[index].startTime),
         revision: doc.tasks[index].revision + 1, updatedAt: this.now() };
       if (task.dueTime && !task.dueDate) throw new TaskHubError('INVALID_INPUT', 'dueTime requires a dueDate');
+      if (task.startTime && !task.startDate) throw new TaskHubError('INVALID_INPUT', 'startTime requires a startDate');
       doc.tasks[index] = task;
       return task;
     });
@@ -79,6 +83,17 @@ export class TaskHub {
       const task = current.status === 'open' ? current :
         { ...current, status: 'open', revision: current.revision + 1, updatedAt: this.now() };
       doc.tasks[index] = task;
+      return task;
+    });
+  }
+  async delete({ operationId, id, expectedRevision, ...extra }) {
+    if (Object.keys(extra).length) throw new TaskHubError('INVALID_INPUT', 'Unsupported input field');
+    operationId = uuid(operationId, 'operationId'); id = uuid(id, 'id'); revision(expectedRevision, 'expectedRevision');
+    const args = { id, expectedRevision };
+    return this.write(operationId, 'delete', args, doc => {
+      const index = findTask(doc, id, expectedRevision);
+      const [task] = doc.tasks.splice(index, 1);
+      doc.taskOrder = doc.taskOrder.filter(taskId => taskId !== id);
       return task;
     });
   }

@@ -1,5 +1,6 @@
 import { App } from '@modelcontextprotocol/ext-apps';
-import { dueDisplay } from './due-display.js';
+import { dueDisplay, startDisplay, startsLater } from './due-display.js';
+import { startAutoRefresh } from './auto-refresh.js';
 
 const style = document.createElement('style');
 style.textContent = `
@@ -7,20 +8,21 @@ style.textContent = `
   .app-shell{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}.app-header{min-height:70px;display:flex;flex:none;align-items:center;justify-content:space-between;gap:12px;padding:10px 28px;border-bottom:1px solid #deddd6;background:#fbfaf7}
   .logo{display:flex;flex:none;align-items:center;gap:10px;color:#214a43;font-size:19px;font-weight:750}.logo-icon{width:30px;height:30px;display:block}.header-actions{min-width:0;flex:1;display:flex;align-items:center;justify-content:flex-end;gap:9px}
   .workspace{display:grid;flex:1;min-height:0;grid-template-columns:minmax(290px,38%) minmax(0,1fr)}.task-pane{display:flex;flex-direction:column;min-height:0;min-width:0;background:#fbfaf7;border-right:1px solid #deddd6}
-  #refresh,.filter-button{width:32px;height:32px;display:grid;place-items:center;border:1px solid #d5dbd7;border-radius:9px;background:#fff;color:#496a63}#refresh{font-size:22px;line-height:1}#refresh:hover,.filter-button:hover,.filter-button.active{background:#edf3f0}.filter-button.active{border-color:#7da99a}.filter-wrap{position:relative;flex:none}.count{min-width:31px;height:31px;display:grid;place-items:center;border-radius:50%;color:#63726f;background:#ecece6;font-size:12px}
+  #refresh,.filter-button{height:32px;display:grid;place-items:center;border:1px solid #d5dbd7;background:#fff;color:#496a63}#refresh{width:32px;border-radius:9px;font-size:22px;line-height:1}#refresh:hover,.filter-button:hover,.filter-button[aria-expanded="true"]{background:#edf3f0}.filter-button[aria-expanded="true"]{border-color:#7da99a}.filter-wrap{position:relative;flex:none}.count{min-width:50px;padding:0 8px;border-radius:17px;font-size:12px;font-weight:700;white-space:nowrap}
   #status{min-width:0;color:#63726f;font-size:12px;text-align:right;overflow-wrap:anywhere}.task-list{min-height:0;flex:1;overflow:auto}
-  .group-heading{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;margin:0;padding:9px 24px;background:#f1f0eb;border-bottom:1px solid #deddd6;color:#65736f;font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}.group-heading.overdue{background:#f7e9e4;color:#99493c}
+  .group-heading{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;margin:0;padding:9px 24px;background:#f1f0eb;border-bottom:1px solid #deddd6;color:#65736f;font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}.group-heading.overdue{background:#f7e9e4;color:#99493c}.group-heading.upcoming{background:#eaf0f6;color:#49647e}
   .task-row{width:100%;display:flex;align-items:center;gap:12px;min-height:66px;padding:11px 20px;border:0;border-bottom:1px solid #e7e5df;background:transparent;text-align:left;color:#263b37}.task-row:hover,.task-row.selected{background:#eef3ef}.task-row.selected{box-shadow:inset 3px 0 #2e695e}.task-row.overdue{background:#fff9f7}.task-row.overdue:hover{background:#f9ece8}
   .row-select{min-width:0;flex:1;display:block;padding:0;border:0;background:none;text-align:left;color:inherit;cursor:pointer}.task-copy{min-width:0;display:grid;gap:3px}.task-copy strong,.task-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.task-copy strong{font-weight:650}.task-copy small{color:#7c8984}.task-row.completed strong{text-decoration:line-through;color:#7b8983}.task-due{padding:5px 7px;border-radius:7px;background:#edf0ea;color:#67736f;font-size:11px;font-weight:700;white-space:nowrap}.task-due.urgent{background:#f8e1d8;color:#9c4938}.chevron{font-size:20px;color:#a0ada7}
+  .task-start{padding:5px 7px;border-radius:7px;background:#eaf0f6;color:#49647e;font-size:11px;font-weight:700;white-space:nowrap}
   .mark{width:20px;height:20px;flex:none;border:2px solid #aebdb6;border-radius:50%;padding:0;background:transparent}.mark:hover{border-color:#2e695e;background:#e8f0eb}.mark:focus-visible{outline:2px solid #2e695e;outline-offset:3px}.mark:disabled{opacity:.55;cursor:wait}.completed .mark{background:#5b8974;border-color:#5b8974}.completed .mark:after{content:'✓';display:block;color:white;font-size:13px;font-weight:800;line-height:16px;text-align:center}
   .drag-handle{flex:none;color:#667b73;padding:1px 5px;cursor:grab;font-size:18px}.task-row.drop-before{box-shadow:inset 0 3px #2e695e}.task-row.drop-after{box-shadow:inset 0 -3px #2e695e}
   .add-button{margin:15px 22px 8px;padding:12px 15px;border:0;border-radius:10px;background:#285a51;color:#fff;text-align:left;font-weight:700}.add-button:hover,.primary:hover{background:#1d473e}.history-button{margin:0 22px 17px;padding:8px 5px;border:0;background:transparent;text-align:left;color:#496a63;font-weight:650}.history-button span{margin-left:5px;color:#85948d}
   .named-lists{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:min(260px,calc(100vw - 24px));max-height:min(420px,70vh);overflow:auto;padding:8px;background:#fff;border:1px solid #d5dbd7;border-radius:11px;box-shadow:0 12px 30px #17352c26}.named-lists[hidden]{display:none}.named-lists h2{margin:6px 8px 9px;color:#65736f;font-size:11px;letter-spacing:.12em;text-transform:uppercase}.named-list{display:block;width:100%;margin:2px 0;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:#285a51;text-align:left;font-weight:650}.named-list:hover,.named-list.active{background:#e4ece8}.named-list.add-list{margin-top:8px;border-top:1px solid #e7e5df;border-radius:0}
   .detail-pane{min-width:0;overflow:auto;padding:34px clamp(25px,5vw,70px);background:#f7f5ef}.eyebrow{margin:0 0 9px;color:#b97535;font-size:11px;font-weight:750;letter-spacing:.18em}.welcome{max-width:430px;margin:clamp(35px,16vh,130px) auto 0;text-align:center}.welcome-icon{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 19px;border-radius:18px;background:#e4ece8;color:#2e695e;font-size:32px}
   h2{margin:0 0 11px;color:#193b35;font-size:25px;letter-spacing:-.035em}.welcome p:last-of-type,.empty p{color:#71807a;line-height:1.5}.welcome button{margin-top:15px;padding:11px 18px;border:0;border-radius:9px;background:#285a51;color:white;font-weight:700}
-  .detail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:25px}.detail-actions{display:flex;gap:8px;flex-wrap:wrap}.secondary,.primary{padding:9px 14px;border-radius:9px;font-weight:650}.secondary{border:1px solid #cbd6d0;background:#fff;color:#285a51}.primary{border:1px solid #285a51;background:#285a51;color:#fff}
+  .detail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:25px}.detail-actions{display:flex;gap:8px;flex-wrap:wrap}.secondary,.primary,.danger{padding:9px 14px;border-radius:9px;font-weight:650}.secondary{border:1px solid #cbd6d0;background:#fff;color:#285a51}.primary{border:1px solid #285a51;background:#285a51;color:#fff}.danger{border:1px solid #a83f35;background:#fff;color:#a83f35}.danger:hover{background:#fff0ed}
   .detail-field{margin:0 0 23px}.detail-field>span,.task-form label{display:block;margin-bottom:8px;color:#65736f;font-size:12px;font-weight:700}.read-value{padding:13px 15px;border:1px solid #e0e1d9;border-radius:9px;background:#fbfaf7;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.muted{color:#85918b}
-  .task-form{max-width:620px}.task-form label{display:block;margin-top:20px;margin-bottom:8px;color:#65736f;font-size:12px;font-weight:700}.task-form input,.task-form textarea,.task-form select{width:100%;padding:12px 13px;border:1px solid #cbd6d0;border-radius:9px;background:#fff;color:#20302d}.task-form textarea{min-height:130px;resize:vertical}.form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:24px}
+  .task-form{max-width:620px}.task-form label{display:block;margin-top:20px;margin-bottom:8px;color:#65736f;font-size:12px;font-weight:700}.task-form input,.task-form textarea,.task-form select{width:100%;padding:12px 13px;border:1px solid #cbd6d0;border-radius:9px;background:#fff;color:#20302d}.task-form textarea{min-height:130px;resize:vertical}.form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:24px}.form-actions .delete-trigger{margin-right:auto}.delete-confirm{margin-top:18px;padding:14px;border:1px solid #e7b8b1;border-radius:9px;background:#fff8f6}.delete-confirm p{margin:0 0 12px}.delete-confirm-actions{display:flex;gap:9px}
   .back{display:none}.empty{padding:42px 20px;text-align:center;color:#6c7c74}.empty-icon{display:block;font-size:33px;color:#5b8974;margin-bottom:10px}.history-list{display:grid;gap:9px;margin-top:25px}.history-row{padding:14px 16px;border:1px solid #e0e1d9;border-radius:10px;background:#fbfaf7;text-align:left;color:#263b37}.history-row:hover{background:#eef3ef}.history-row strong{display:block}.history-row small{color:#74817b}.history-search{width:100%;padding:11px;border:1px solid #cbd6d0;border-radius:9px;background:#fff;margin-top:12px}
   @media(max-width:650px){.app-header{min-height:58px;padding:8px 15px}.logo{font-size:17px;gap:6px}.logo-icon{width:26px;height:26px}.header-actions{gap:6px}.workspace{display:block}.task-pane{height:100%;border-right:0}.detail-pane{display:none;height:100%;padding:24px 20px}.app-shell.detail-open .task-pane{display:none}.app-shell.detail-open .detail-pane{display:block}.back{display:inline-block;margin-bottom:25px;border:0;background:none;color:#285a51;font-weight:700;padding:0}}
 `;
@@ -35,8 +37,9 @@ new MutationObserver(() => { status.title = status.textContent; }).observe(statu
 const refreshButton = document.getElementById('refresh');
 const filterButton = document.getElementById('filter-lists');
 const filterMenu = document.getElementById('lists');
-let tasks = [], lists = [], listFilter = 'all', storeRevision = null, selectedId = null, view = 'welcome', pendingForm = null, pendingList = null, historyQuery = '';
+let tasks = [], lists = [], listFilter = 'all', storeRevision = null, selectedId = null, view = 'welcome', pendingForm = null, pendingDelete = null, pendingList = null, historyQuery = '';
 let pendingReorder = null, reordering = false, draggedId = null;
+let refreshInFlight = null;
 const pendingStatusChanges = new Map();
 
 function el(tag, className = '', value) {
@@ -58,7 +61,11 @@ function setView(next, id = null) {
     status.textContent = 'The last save outcome is unknown. Retry the unchanged form before leaving it.';
     return;
   }
-  view = next; selectedId = id; pendingForm = null;
+  if (pendingDelete?.uncertain) {
+    status.textContent = 'The delete outcome is unknown. Retry deletion before leaving this form.';
+    return;
+  }
+  view = next; selectedId = id; pendingForm = null; pendingDelete = null;
   shell.classList.toggle('detail-open', next !== 'welcome'); render();
 }
 function render() { renderList(); renderNamedLists(); renderDetail(); }
@@ -83,7 +90,9 @@ function inSelectedList(task) { return listFilter === 'all' || (listFilter === '
 function listName(id) { return lists.find(item => item.id === id)?.name ?? 'No list'; }
 function renderList() {
   const open = tasks.filter(task => task.status === 'open' && inSelectedList(task));
-  document.getElementById('open-count').textContent = open.length;
+  const totalOpen = tasks.filter(task => task.status === 'open').length;
+  document.getElementById('open-count').textContent = `${open.length} / ${totalOpen}`;
+  filterButton.setAttribute('aria-label', `Filter tasks by list; ${open.length} of ${totalOpen} open tasks visible`);
   document.getElementById('completed-count').textContent = tasks.filter(task => task.status === 'completed' && inSelectedList(task)).length;
   list.replaceChildren();
   if (!open.length) {
@@ -92,7 +101,10 @@ function renderList() {
     list.append(empty); return;
   }
   const now = new Date();
-  const groups = [['Overdue', open.filter(task => dueDisplay(task, now)?.overdue), 'overdue'], ['Current Tasks', open.filter(task => !dueDisplay(task, now)?.overdue), '']];
+  const active = open.filter(task => !startsLater(task, now));
+  const groups = [['Overdue', active.filter(task => dueDisplay(task, now)?.overdue), 'overdue'],
+    ['Current Tasks', active.filter(task => !dueDisplay(task, now)?.overdue), ''],
+    ['Upcoming', open.filter(task => startsLater(task, now)), 'upcoming']];
   for (const [label, group, kind] of groups) {
     if (!group.length) continue;
     if (label) {
@@ -139,6 +151,7 @@ function taskRow(task, kind, group, index) {
   });
   row.append(circle, handle, select);
   const due = dueDisplay(task);
+  if (kind === 'upcoming') row.append(el('span', 'task-start', startDisplay(task)));
   if (due) row.append(el('span', `task-due ${due.overdue ? 'urgent' : ''}`, due.label));
   row.append(el('span', 'chevron', '›'));
   return row;
@@ -161,6 +174,7 @@ function renderDetail() {
     actions.append(toggle, edit); top.append(heading, actions); detail.append(top);
     field('Task name', task.title); field('Task Description', task.notes || 'No task description has been added.');
     field('List', listName(task.listId));
+    field('Start', task.startDate ? `${task.startDate}${task.startTime ? ` at ${task.startTime}` : ''}` : 'No start date');
     field('Due', task.dueDate ? `${task.dueDate}${task.dueTime ? ` at ${task.dueTime}` : ''}` : 'No due date');
     field('Status', task.status === 'open' ? 'Open' : 'Completed');
     return;
@@ -212,6 +226,10 @@ function renderForm() {
   const title = el('input'); title.id = 'task-title'; title.required = true; title.maxLength = 200; title.placeholder = 'What needs doing?'; title.value = task?.title ?? '';
   const notesLabel = el('label', '', 'Task Description'); notesLabel.htmlFor = 'task-notes';
   const notes = el('textarea'); notes.id = 'task-notes'; notes.maxLength = 10000; notes.placeholder = 'Add helpful details…'; notes.value = task?.notes ?? '';
+  const startDateLabel = el('label', '', 'Start date'); startDateLabel.htmlFor = 'task-start-date';
+  const startDate = el('input'); startDate.id = 'task-start-date'; startDate.type = 'date'; startDate.value = task?.startDate ?? '';
+  const startTimeLabel = el('label', '', 'Start time'); startTimeLabel.htmlFor = 'task-start-time';
+  const startTime = el('input'); startTime.id = 'task-start-time'; startTime.type = 'time'; startTime.value = task?.startTime ?? '';
   const dateLabel = el('label', '', 'Due date'); dateLabel.htmlFor = 'task-due';
   const date = el('input'); date.id = 'task-due'; date.type = 'date'; date.value = task?.dueDate ?? '';
   const timeLabel = el('label', '', 'Due time'); timeLabel.htmlFor = 'task-time';
@@ -224,9 +242,53 @@ function renderForm() {
   listSelect.value = task?.listId ?? (listFilter !== 'all' && listFilter !== 'none' ? listFilter : '');
   const actions = el('div', 'form-actions');
   const cancel = el('button', 'secondary', 'Cancel'); cancel.type = 'button'; cancel.addEventListener('click', () => setView(task ? 'details' : 'welcome', task?.id));
-  const save = el('button', 'primary', 'Save task'); save.type = 'submit'; actions.append(cancel, save);
-  form.append(titleLabel, title, notesLabel, notes, dateLabel, date, timeLabel, time, listLabel, listSelect, actions);
-  form.addEventListener('submit', event => saveForm(event, task, { title, notes, date, time, listSelect, save })); detail.append(form);
+  const save = el('button', 'primary', 'Save task'); save.type = 'submit';
+  if (task) {
+    const remove = el('button', 'danger delete-trigger', 'Delete task'); remove.type = 'button';
+    remove.addEventListener('click', () => {
+      if (save.disabled) { status.textContent = 'Wait for the task save to finish before deleting.'; return; }
+      if (pendingForm?.uncertain) { status.textContent = 'Resolve the previous save before deleting this task.'; return; }
+      remove.hidden = true;
+      const confirm = el('div', 'delete-confirm');
+      confirm.append(el('p', '', `Permanently delete “${task.title}”?`));
+      const confirmActions = el('div', 'delete-confirm-actions');
+      const back = el('button', 'secondary', 'Keep task'); back.type = 'button';
+      back.addEventListener('click', () => {
+        if (pendingDelete?.uncertain) { status.textContent = 'Retry deletion before leaving this confirmation.'; return; }
+        pendingDelete = null; confirm.remove(); remove.hidden = false;
+      });
+      const yes = el('button', 'danger', 'Delete permanently'); yes.type = 'button';
+      yes.addEventListener('click', () => deleteTask(task, yes));
+      confirmActions.append(back, yes); confirm.append(confirmActions); form.append(confirm);
+    });
+    actions.append(remove);
+  }
+  actions.append(cancel, save);
+  form.append(titleLabel, title, notesLabel, notes, startDateLabel, startDate, startTimeLabel, startTime, dateLabel, date, timeLabel, time, listLabel, listSelect, actions);
+  form.addEventListener('submit', event => saveForm(event, task, { title, notes, startDate, startTime, date, time, listSelect, save })); detail.append(form);
+}
+async function deleteTask(task, button) {
+  if (pendingForm?.uncertain) { status.textContent = 'Resolve the previous save before deleting this task.'; return; }
+  if (pendingDelete && (pendingDelete.id !== task.id || pendingDelete.expectedRevision !== task.revision)) return;
+  pendingDelete ??= { operationId: crypto.randomUUID(), id: task.id, expectedRevision: task.revision };
+  button.disabled = true; status.textContent = `Deleting ${task.title}…`;
+  try {
+    const { uncertain: _uncertain, ...arguments_ } = pendingDelete;
+    const body = resultBody(await app.callServerTool({ name: 'board_delete_task', arguments: arguments_ }));
+    if (!body.ok) {
+      if (body.error?.code === 'OUTCOME_UNKNOWN') pendingDelete.uncertain = true;
+      else pendingDelete = null;
+      if (body.error?.code === 'CONFLICT' || body.error?.code === 'DRIVE_CHANGED' || body.error?.code === 'NOT_FOUND') {
+        await refresh(); setView(currentTask() ? 'details' : 'welcome', currentTask()?.id);
+        throw new Error(`${body.error.message}. Review the current task list.`);
+      }
+      throw new Error(body.error?.message ?? 'Task could not be deleted');
+    }
+    pendingDelete = null;
+    tasks = tasks.filter(item => item.id !== task.id);
+    setView('welcome'); await refresh();
+  } catch (error) { status.textContent = `Could not delete task: ${error.message ?? String(error)}`; }
+  finally { button.disabled = false; }
 }
 function renderHistory() {
   detail.append(el('p', 'eyebrow', 'TASK HISTORY'), el('h2', '', 'Completed tasks'));
@@ -244,7 +306,12 @@ function renderHistory() {
   };
   search.addEventListener('input', () => { historyQuery = search.value; draw(); }); draw();
 }
-async function refresh() {
+function refresh() {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = loadTasks().finally(() => { refreshInFlight = null; });
+  return refreshInFlight;
+}
+async function loadTasks() {
   refreshButton.disabled = true; status.textContent = 'Gathering your tasks…';
   try {
     const body = resultBody(await app.callServerTool({ name: 'board_tasks', arguments: {} }));
@@ -266,7 +333,9 @@ async function moveTask(id, destination) {
   const moved = tasks.find(task => task.id === id);
   if (!moved || moved.status !== 'open' || storeRevision === null) return;
   const overdue = Boolean(dueDisplay(moved)?.overdue);
-  const group = tasks.filter(task => task.status === 'open' && inSelectedList(task) && Boolean(dueDisplay(task)?.overdue) === overdue);
+  const upcoming = startsLater(moved);
+  const group = tasks.filter(task => task.status === 'open' && inSelectedList(task) && startsLater(task) === upcoming &&
+    (upcoming || Boolean(dueDisplay(task)?.overdue) === overdue));
   const remaining = group.filter(task => task.id !== id);
   if (!Number.isInteger(destination) || destination < 0 || destination > remaining.length) return;
   const beforeId = remaining[destination]?.id ?? null;
@@ -312,7 +381,9 @@ async function toggleTask(task, button) {
 }
 async function saveForm(event, task, controls) {
   event.preventDefault();
+  if (pendingDelete) { status.textContent = 'Resolve the pending deletion before saving this task.'; return; }
   const args = { title: controls.title.value.trim(), notes: controls.notes.value,
+    startDate: controls.startDate.value || null, startTime: controls.startTime.value || null,
     dueDate: controls.date.value || null, dueTime: controls.time.value || null, listId: controls.listSelect.value || null };
   const signature = JSON.stringify({ id: task?.id, revision: task?.revision, args });
   if (pendingForm?.uncertain && pendingForm.signature !== signature) {
@@ -348,6 +419,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && !f
 document.getElementById('add-task').addEventListener('click', () => setView('create'));
 document.getElementById('history').addEventListener('click', () => setView('history'));
 setInterval(() => { if (!document.hidden && view !== 'create' && view !== 'edit') renderList(); }, 60000);
+startAutoRefresh({ document, refresh, setInterval });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view !== 'create' && view !== 'edit') renderList(); });
 try { await app.connect(); await refresh(); }
 catch (error) { status.textContent = `Could not connect to Codex: ${error.message ?? String(error)}`; }

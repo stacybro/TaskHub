@@ -46,6 +46,8 @@ const title = z.unknown().describe('Nonempty title, at most 200 characters');
 const notes = z.unknown().describe('Text, at most 10000 characters');
 const dueDate = z.unknown().describe('Real YYYY-MM-DD date or null');
 const dueTime = z.unknown().describe('Optional local 24-hour HH:mm time or null; requires dueDate');
+const startDate = z.unknown().describe('Optional local start date as YYYY-MM-DD or null');
+const startTime = z.unknown().describe('Optional local 24-hour HH:mm time or null; requires startDate');
 const listId = z.unknown().describe('List UUID from list_lists, or null for No list');
 
 function response(body, isError = false) {
@@ -63,7 +65,7 @@ function handler(operation) {
 }
 serveStdio(() => {
   const server = new McpServer({ name: 'taskhub', version: '0.3.0',
-    instructions: 'Only create tasks on explicit user request. Never save examples or hypothetical tasks. Before update or complete, list tasks to obtain the current revision; the user need not provide it. Use a fresh UUID operationId for each new write and reuse it unchanged for retries. On CONFLICT, explain the current state and ask before retrying. On DRIVE_CHANGED, list again before attempting a new write. On OUTCOME_UNKNOWN, do not start a new operation until the saved operation ID is checked. A due date never schedules an event.' });
+    instructions: 'Only create or delete tasks on explicit user request. Never save examples or hypothetical tasks. Before update, complete, or delete, list tasks to obtain the current revision; the user need not provide it. Use a fresh UUID operationId for each new write and reuse it unchanged for retries. On CONFLICT, explain the current state and ask before retrying. On DRIVE_CHANGED, list again before attempting a new write. On OUTCOME_UNKNOWN, do not start a new operation until the saved operation ID is checked. A due date never schedules an event.' });
   server.registerTool('list_tasks', {
     description: 'List saved TaskHub tasks, including their current revisions. Read only.',
     inputSchema: z.object({})
@@ -77,16 +79,20 @@ serveStdio(() => {
   }, handler(input => tasks.createList(input)));
   server.registerTool('create_task', {
     description: 'Create a task ONLY on explicit user request. Never create examples. Generate a UUID operationId once per requested write and reuse it on retries.',
-    inputSchema: z.object({ operationId, title, notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), listId: listId.optional() }).passthrough()
+    inputSchema: z.object({ operationId, title, notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), startDate: startDate.optional(), startTime: startTime.optional(), listId: listId.optional() }).passthrough()
   }, handler(input => tasks.create(input)));
   server.registerTool('update_task', {
     description: 'Update a task after an explicit request. First list tasks to obtain expectedRevision. Generate a UUID operationId once and reuse it on retries. On conflict, do not overwrite.',
     inputSchema: z.object({ operationId, id: taskId, expectedRevision, title: title.optional(),
-      notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), listId: listId.optional() }).passthrough()
+      notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), startDate: startDate.optional(), startTime: startTime.optional(), listId: listId.optional() }).passthrough()
   }, handler(input => tasks.update(input)));
   server.registerTool('complete_task', {
     description: 'Complete a task after an explicit request. First list tasks to obtain expectedRevision. Generate a UUID operationId once and reuse it on retries. On conflict, do not overwrite.',
     inputSchema: z.object({ operationId, id: taskId, expectedRevision }).passthrough()
   }, handler(input => tasks.complete(input)));
+  server.registerTool('delete_task', {
+    description: 'Permanently delete a saved task only on explicit user request. First list tasks to obtain expectedRevision. Generate a UUID operationId once and reuse it on retries. On conflict, do not overwrite.',
+    inputSchema: z.object({ operationId, id: taskId, expectedRevision }).strict()
+  }, handler(input => tasks.delete(input)));
   return server;
 });

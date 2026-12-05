@@ -54,18 +54,19 @@ test('MCP server lists tools and persists a task across process restarts', async
   t.after(first.close);
   const listed = await first.request('tools/list');
   assert.deepEqual(listed.result.tools.map(tool => tool.name).sort(),
-    ['complete_task', 'create_list', 'create_task', 'list_lists', 'list_tasks', 'update_task']);
+    ['complete_task', 'create_list', 'create_task', 'delete_task', 'list_lists', 'list_tasks', 'update_task']);
   const createdList = await first.request('tools/call', { name: 'create_list',
     arguments: { operationId: randomUUID(), name: 'Work' } });
   assert.equal(createdList.result.structuredContent.data.name, 'Work');
   const lists = await first.request('tools/call', { name: 'list_lists', arguments: {} });
   assert.deepEqual(lists.result.structuredContent.data, [createdList.result.structuredContent.data]);
   const createId = randomUUID();
-  const created = await first.request('tools/call', { name: 'create_task', arguments: { operationId: createId, title: 'MCP task', dueDate: '2026-12-03', dueTime: '13:30', listId: createdList.result.structuredContent.data.id } });
+  const created = await first.request('tools/call', { name: 'create_task', arguments: { operationId: createId, title: 'MCP task', startDate: '2026-12-02', startTime: '09:00', dueDate: '2026-12-03', dueTime: '13:30', listId: createdList.result.structuredContent.data.id } });
   assert.equal(created.result.isError, false);
   const task = created.result.structuredContent.data;
   assert.equal(created.result.structuredContent.ok, true);
   assert.equal(task.dueTime, '13:30');
+  assert.equal(task.startTime, '09:00');
   assert.equal(task.listId, createdList.result.structuredContent.data.id);
   first.close();
 
@@ -74,12 +75,13 @@ test('MCP server lists tools and persists a task across process restarts', async
   const tasks = await second.request('tools/call', { name: 'list_tasks', arguments: {} });
   assert.equal(tasks.result.structuredContent.data[0].id, task.id);
   const repeated = await second.request('tools/call', { name: 'create_task',
-    arguments: { operationId: createId, title: 'MCP task', dueDate: '2026-12-03', dueTime: '13:30', listId: task.listId } });
+    arguments: { operationId: createId, title: 'MCP task', startDate: '2026-12-02', startTime: '09:00', dueDate: '2026-12-03', dueTime: '13:30', listId: task.listId } });
   assert.deepEqual(repeated.result.structuredContent.data, task);
   const updated = await second.request('tools/call', { name: 'update_task',
-    arguments: { operationId: randomUUID(), id: task.id, expectedRevision: 1, notes: 'Updated', listId: null } });
+    arguments: { operationId: randomUUID(), id: task.id, expectedRevision: 1, notes: 'Updated', startDate: null, listId: null } });
   assert.equal(updated.result.structuredContent.data.revision, 2);
   assert.equal(updated.result.structuredContent.data.listId, null);
+  assert.equal(updated.result.structuredContent.data.startTime, null);
   const conflict = await second.request('tools/call', { name: 'complete_task',
     arguments: { operationId: randomUUID(), id: task.id, expectedRevision: 1 } });
   assert.equal(conflict.result.structuredContent.error.code, 'CONFLICT');
@@ -92,6 +94,11 @@ test('MCP server lists tools and persists a task across process restarts', async
     arguments: { operationId: randomUUID(), title: '   ' } });
   assert.equal(invalid.result.isError, true);
   assert.equal(invalid.result.structuredContent.error.code, 'INVALID_INPUT');
+  const deleted = await second.request('tools/call', { name: 'delete_task',
+    arguments: { operationId: randomUUID(), id: task.id, expectedRevision: 2 } });
+  assert.equal(deleted.result.structuredContent.data.id, task.id);
+  const afterDelete = await second.request('tools/call', { name: 'list_tasks', arguments: {} });
+  assert.deepEqual(afterDelete.result.structuredContent.data, []);
 });
 
 test('Drive mode with missing file ID fails instead of falling back to local storage', () => {

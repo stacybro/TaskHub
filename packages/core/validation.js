@@ -11,22 +11,28 @@ export function revision(value, name) {
   return value;
 }
 export function normalizeCreate(input) {
-  only(input, ['title', 'notes', 'dueDate', 'dueTime', 'listId']);
+  only(input, ['title', 'notes', 'dueDate', 'dueTime', 'startDate', 'startTime', 'listId']);
   const out = { title: title(input.title), notes: notes(input.notes ?? ''), dueDate: dueDate(input.dueDate ?? null) };
   if (Object.hasOwn(input, 'dueTime')) out.dueTime = dueTime(input.dueTime);
+  if (Object.hasOwn(input, 'startDate')) out.startDate = calendarDate(input.startDate, 'startDate');
+  if (Object.hasOwn(input, 'startTime')) out.startTime = clockTime(input.startTime, 'startTime');
   if (Object.hasOwn(input, 'listId')) out.listId = input.listId === null ? null : uuid(input.listId, 'listId');
   if (out.dueTime && !out.dueDate) throw new TaskHubError('INVALID_INPUT', 'dueTime requires a dueDate');
+  if (out.startTime && !out.startDate) throw new TaskHubError('INVALID_INPUT', 'startTime requires a startDate');
   return out;
 }
 export function normalizeUpdate(input) {
-  only(input, ['title', 'notes', 'dueDate', 'dueTime', 'listId']);
+  only(input, ['title', 'notes', 'dueDate', 'dueTime', 'startDate', 'startTime', 'listId']);
   const out = {};
   if (Object.hasOwn(input, 'title')) out.title = title(input.title);
   if (Object.hasOwn(input, 'notes')) out.notes = notes(input.notes);
   if (Object.hasOwn(input, 'dueDate')) out.dueDate = dueDate(input.dueDate);
   if (Object.hasOwn(input, 'dueTime')) out.dueTime = dueTime(input.dueTime);
+  if (Object.hasOwn(input, 'startDate')) out.startDate = calendarDate(input.startDate, 'startDate');
+  if (Object.hasOwn(input, 'startTime')) out.startTime = clockTime(input.startTime, 'startTime');
   if (Object.hasOwn(input, 'listId')) out.listId = input.listId === null ? null : uuid(input.listId, 'listId');
   if (out.dueDate === null && out.dueTime) throw new TaskHubError('INVALID_INPUT', 'dueTime requires a dueDate');
+  if (out.startDate === null && out.startTime) throw new TaskHubError('INVALID_INPUT', 'startTime requires a startDate');
   if (!Object.keys(out).length) throw new TaskHubError('INVALID_INPUT', 'Provide at least one field to update');
   return out;
 }
@@ -50,26 +56,32 @@ function notes(value) {
   return value;
 }
 function dueDate(value) {
+  return calendarDate(value, 'dueDate');
+}
+function calendarDate(value, name) {
   if (value === null) return null;
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
       Number.isNaN(Date.parse(value + 'T00:00:00Z')) ||
       new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) !== value)
-    throw new TaskHubError('INVALID_INPUT', 'dueDate must be a real YYYY-MM-DD date or null');
+    throw new TaskHubError('INVALID_INPUT', `${name} must be a real YYYY-MM-DD date or null`);
   return value;
 }
 function dueTime(value) {
+  return clockTime(value, 'dueTime');
+}
+function clockTime(value, name) {
   if (value === null) return null;
   if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
-    throw new TaskHubError('INVALID_INPUT', 'dueTime must be HH:mm in 24-hour time or null');
+    throw new TaskHubError('INVALID_INPUT', `${name} must be HH:mm in 24-hour time or null`);
   return value;
 }
 export function validateDocument(data) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.tasks))
     throw new TaskHubError('DATA_CORRUPT', 'Task data is invalid');
-  if (![1, 2, 3, 4, 5].includes(data.version))
+  if (![1, 2, 3, 4, 5, 6].includes(data.version))
     throw new TaskHubError('UNSUPPORTED_VERSION', 'Unsupported task data version');
   const ids = new Set();
-  const lists = data.version === 5 ? data.lists : [];
+  const lists = data.version >= 5 ? data.lists : [];
   if (!Array.isArray(lists) || lists.some(list => !list || typeof list !== 'object'))
     throw new TaskHubError('DATA_CORRUPT', 'Task lists are invalid');
   const listIds = new Set();
@@ -90,10 +102,12 @@ export function validateDocument(data) {
       ids.add(id);
       if (data.version >= 3 && !Object.hasOwn(task, 'dueTime')) throw new Error('missing dueTime');
       if (data.version < 3 && Object.hasOwn(task, 'dueTime')) throw new Error('unexpected dueTime');
-      if (data.version === 5 && Object.hasOwn(task, 'listId') &&
+      if (data.version >= 5 && Object.hasOwn(task, 'listId') &&
           task.listId !== null && !listIds.has(task.listId)) throw new Error('invalid listId');
+      if (data.version === 6 && (!Object.hasOwn(task, 'startDate') || !Object.hasOwn(task, 'startTime'))) throw new Error('missing start fields');
       const fields = normalizeCreate({ title: task.title, notes: task.notes, dueDate: task.dueDate,
-        ...(data.version >= 3 ? { dueTime: task.dueTime } : {}) });
+        ...(data.version >= 3 ? { dueTime: task.dueTime } : {}),
+        ...(data.version === 6 ? { startDate: task.startDate, startTime: task.startTime } : {}) });
       if (fields.title !== task.title || fields.notes !== task.notes ||
           (task.status !== 'open' && task.status !== 'completed')) throw new Error('invalid task');
       for (const stamp of [task.createdAt, task.updatedAt])
@@ -101,7 +115,8 @@ export function validateDocument(data) {
             Number.isNaN(Date.parse(stamp))) throw new Error('invalid timestamp');
       if (data.version >= 2) revision(task.revision, 'revision');
       return { ...task, dueTime: data.version >= 3 ? task.dueTime : null,
-        listId: data.version === 5 ? task.listId ?? null : null,
+        startDate: data.version === 6 ? task.startDate : null, startTime: data.version === 6 ? task.startTime : null,
+        listId: data.version >= 5 ? task.listId ?? null : null,
         revision: data.version === 1 ? 1 : task.revision };
     } catch { throw new TaskHubError('DATA_CORRUPT', 'Task data contains an invalid record'); }
   });
@@ -114,15 +129,18 @@ export function validateDocument(data) {
         uuid(key, 'operationId');
         if (!entry || typeof entry.signature !== 'string' || !entry.result ||
             typeof entry.result !== 'object') throw new Error('operation');
-        if (data.version === 5 && JSON.parse(entry.signature).kind === 'createList') {
+        if (data.version >= 5 && JSON.parse(entry.signature).kind === 'createList') {
           if (!listIds.has(entry.result.id) || normalizeListName(entry.result.name) !== entry.result.name) throw new Error('list operation');
           continue;
         }
-        if (!ids.has(entry.result.id)) throw new Error('operation');
+        const resultId = uuid(entry.result.id, 'result id');
+        if (resultId[14] !== '4') throw new Error('operation');
         if (Object.hasOwn(entry.result, 'listId') && entry.result.listId !== null && !listIds.has(entry.result.listId))
           throw new Error('invalid operation listId');
         normalizeCreate({ title: entry.result.title, notes: entry.result.notes, dueDate: entry.result.dueDate,
-          ...(Object.hasOwn(entry.result, 'dueTime') ? { dueTime: entry.result.dueTime } : {}) });
+          ...(Object.hasOwn(entry.result, 'dueTime') ? { dueTime: entry.result.dueTime } : {}),
+          ...(Object.hasOwn(entry.result, 'startDate') ? { startDate: entry.result.startDate } : {}),
+          ...(Object.hasOwn(entry.result, 'startTime') ? { startTime: entry.result.startTime } : {}) });
         revision(entry.result.revision, 'result revision');
         if (entry.result.status !== 'open' && entry.result.status !== 'completed') throw new Error('result status');
       } catch { throw new TaskHubError('DATA_CORRUPT', 'Task data contains an invalid operation record'); }
@@ -134,7 +152,7 @@ export function validateDocument(data) {
   const initialOrder = [...tasks].sort((a, b) =>
     `${a.dueDate ?? '9999-12-31'}T${a.dueTime ?? '23:59'}`.localeCompare(`${b.dueDate ?? '9999-12-31'}T${b.dueTime ?? '23:59'}`) ||
     b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)).map(task => task.id);
-  return { version: 5, storeRevision: data.version === 1 ? 0 : data.storeRevision,
+  return { version: 6, storeRevision: data.version === 1 ? 0 : data.storeRevision,
     tasks, lists, taskOrder: data.version >= 4 ? data.taskOrder : initialOrder,
     operations: data.version === 1 ? {} : data.operations };
 }

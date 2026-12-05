@@ -45,8 +45,8 @@ test('board serves TaskUI-style UI and performs disposable CRUD and status write
   assert.ok(init.result, JSON.stringify(init));
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const tools = await request('tools/list');
-  assert.deepEqual(tools.result.tools.map(tool => tool.name).sort(), ['board_complete_task', 'board_create_list', 'board_create_task', 'board_reopen_task', 'board_reorder_task', 'board_tasks', 'board_update_task', 'show_task_board']);
-  const resource = await request('resources/read', { uri: 'ui://taskhub/board-v12.html' });
+  assert.deepEqual(tools.result.tools.map(tool => tool.name).sort(), ['board_complete_task', 'board_create_list', 'board_create_task', 'board_delete_task', 'board_reopen_task', 'board_reorder_task', 'board_tasks', 'board_update_task', 'show_task_board']);
+  const resource = await request('resources/read', { uri: 'ui://taskhub/board-v17.html' });
   const html = resource.result.contents[0].text;
   assert.match(html, /Complete/);
   assert.match(html, /Task History/);
@@ -56,11 +56,16 @@ test('board serves TaskUI-style UI and performs disposable CRUD and status write
   assert.match(html, /No list/);
   assert.ok(html.indexOf('id="lists"') < html.indexOf('id="items"'));
   assert.match(html, /id="filter-lists"[^>]*aria-expanded="false"/);
+  assert.match(html, /id="open-count">0 \/ 0<\/span>/);
   assert.doesNotMatch(html, /id="add-list"/);
   assert.match(html, /class="header-actions"/);
   assert.match(html, /class="logo-icon"/);
   assert.match(html, /Current Tasks/);
   assert.match(html, /Due time/);
+  assert.match(html, /Start date/);
+  assert.match(html, /Upcoming/);
+  assert.match(html, /Delete task/);
+  assert.match(html, /Delete permanently/);
   assert.match(html, /Drag to reorder/);
   assert.doesNotMatch(html, /Move up|Move down/);
   assert.doesNotMatch(html, /My Tasks/);
@@ -76,10 +81,11 @@ test('board serves TaskUI-style UI and performs disposable CRUD and status write
   const afterList = await request('tools/call', { name: 'board_tasks', arguments: {} });
   assert.deepEqual(afterList.result.structuredContent.lists, [newList.result.structuredContent.data]);
   const createId = randomUUID();
-  const createArgs = { operationId: createId, title: 'Second disposable task', notes: 'From board form', dueDate: '2026-12-03', dueTime: '09:15', listId: newList.result.structuredContent.data.id };
+  const createArgs = { operationId: createId, title: 'Second disposable task', notes: 'From board form', startDate: '2026-12-02', startTime: '08:00', dueDate: '2026-12-03', dueTime: '09:15', listId: newList.result.structuredContent.data.id };
   const created = await request('tools/call', { name: 'board_create_task', arguments: createArgs });
   assert.equal(created.result.structuredContent.data.title, createArgs.title);
   assert.equal(created.result.structuredContent.data.dueTime, '09:15');
+  assert.equal(created.result.structuredContent.data.startTime, '08:00');
   assert.equal(created.result.structuredContent.data.listId, createArgs.listId);
   const createRetry = await request('tools/call', { name: 'board_create_task', arguments: createArgs });
   assert.deepEqual(createRetry.result.structuredContent.data, created.result.structuredContent.data);
@@ -95,11 +101,12 @@ test('board serves TaskUI-style UI and performs disposable CRUD and status write
   const staleOrder = await request('tools/call', { name: 'board_reorder_task', arguments: { ...reorderArgs, operationId: randomUUID() } });
   assert.equal(staleOrder.result.structuredContent.error.code, 'CONFLICT');
   const updateArgs = { operationId: randomUUID(), id: created.result.structuredContent.data.id, expectedRevision: 1,
-    title: 'Second task edited', notes: 'Edited in board', dueDate: '2026-12-04', dueTime: '16:45', listId: null };
+    title: 'Second task edited', notes: 'Edited in board', startDate: null, startTime: null, dueDate: '2026-12-04', dueTime: '16:45', listId: null };
   const updated = await request('tools/call', { name: 'board_update_task', arguments: updateArgs });
   assert.equal(updated.result.structuredContent.data.revision, 2);
   assert.equal(updated.result.structuredContent.data.dueDate, '2026-12-04');
   assert.equal(updated.result.structuredContent.data.dueTime, '16:45');
+  assert.equal(updated.result.structuredContent.data.startDate, null);
   assert.equal(updated.result.structuredContent.data.listId, null);
   const badUpdate = await request('tools/call', { name: 'board_update_task', arguments: { ...updateArgs, operationId: randomUUID(), expectedRevision: 1 } });
   assert.equal(badUpdate.result.structuredContent.error.code, 'CONFLICT');
@@ -125,4 +132,14 @@ test('board serves TaskUI-style UI and performs disposable CRUD and status write
   assert.equal(after.find(item => item.id === task.id).status, 'open');
   assert.equal(after.find(item => item.id === task.id).revision, 3);
   assert.equal(after.find(item => item.id === created.result.structuredContent.data.id).title, 'Second task edited');
+  const deleteArgs = { operationId: randomUUID(), id: created.result.structuredContent.data.id, expectedRevision: 2 };
+  const deleted = await request('tools/call', { name: 'board_delete_task', arguments: deleteArgs });
+  assert.equal(deleted.result.structuredContent.data.id, deleteArgs.id);
+  const deleteRetry = await request('tools/call', { name: 'board_delete_task', arguments: deleteArgs });
+  assert.deepEqual(deleteRetry.result.structuredContent.data, deleted.result.structuredContent.data);
+  const afterDelete = await request('tools/call', { name: 'board_tasks', arguments: {} });
+  assert.deepEqual(afterDelete.result.structuredContent.data.map(item => item.id), [task.id]);
+  const staleDelete = await request('tools/call', { name: 'board_delete_task',
+    arguments: { operationId: randomUUID(), id: task.id, expectedRevision: 1 } });
+  assert.equal(staleDelete.result.structuredContent.error.code, 'CONFLICT');
 });
