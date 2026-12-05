@@ -41,11 +41,11 @@ if (mode === 'local') {
 }
 const tasks = new TaskHub(store);
 
-const uri = 'ui://taskhub/board-v17.html';
+const uri = 'ui://taskhub/board-v19.html';
 const component = readFileSync(new URL('./widget.bundle.js', import.meta.url), 'utf8');
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TaskHub</title></head>
 <body><main class="app-shell"><header class="app-header"><div class="logo"><svg class="logo-icon" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#285a51"/><path d="m8 11.5 2.2 2.2 3.8-4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 11.5h6M8 21h16" fill="none" stroke="#d9924c" stroke-width="2" stroke-linecap="round"/></svg>TaskHub</div><div class="header-actions"><span id="status" role="status">Connecting…</span><div class="filter-wrap"><button id="filter-lists" class="count filter-button" type="button" aria-label="Filter tasks by list" title="Filter tasks by list" aria-expanded="false" aria-controls="lists"><span id="open-count">0 / 0</span></button><div id="lists" class="named-lists" aria-label="Filter tasks by list" hidden></div></div><button id="refresh" type="button" aria-label="Refresh tasks" title="Refresh tasks">↻</button></div></header>
-<div class="workspace"><aside class="task-pane"><div id="items" class="task-list" aria-live="polite"></div><button id="add-task" class="add-button" type="button"><span>＋</span> Add task</button><button id="history" class="history-button" type="button">Task History <span id="completed-count">0</span></button></aside>
+<div class="workspace"><aside class="task-pane"><div id="items" class="task-list" aria-live="polite"></div><button id="add-task" class="add-button" type="button"><span>＋</span> Add task</button></aside>
 <article id="detail" class="detail-pane"></article></div></main>
 <script type="module">${component}</script></body></html>`;
 

@@ -1,6 +1,7 @@
 import { App } from '@modelcontextprotocol/ext-apps';
 import { dueDisplay, startDisplay, startsLater } from './due-display.js';
 import { startAutoRefresh } from './auto-refresh.js';
+import { taskGroups } from './task-groups.js';
 
 const style = document.createElement('style');
 style.textContent = `
@@ -16,14 +17,14 @@ style.textContent = `
   .task-start{padding:5px 7px;border-radius:7px;background:#eaf0f6;color:#49647e;font-size:11px;font-weight:700;white-space:nowrap}
   .mark{width:20px;height:20px;flex:none;border:2px solid #aebdb6;border-radius:50%;padding:0;background:transparent}.mark:hover{border-color:#2e695e;background:#e8f0eb}.mark:focus-visible{outline:2px solid #2e695e;outline-offset:3px}.mark:disabled{opacity:.55;cursor:wait}.completed .mark{background:#5b8974;border-color:#5b8974}.completed .mark:after{content:'✓';display:block;color:white;font-size:13px;font-weight:800;line-height:16px;text-align:center}
   .drag-handle{flex:none;color:#667b73;padding:1px 5px;cursor:grab;font-size:18px}.task-row.drop-before{box-shadow:inset 0 3px #2e695e}.task-row.drop-after{box-shadow:inset 0 -3px #2e695e}
-  .add-button{margin:15px 22px 8px;padding:12px 15px;border:0;border-radius:10px;background:#285a51;color:#fff;text-align:left;font-weight:700}.add-button:hover,.primary:hover{background:#1d473e}.history-button{margin:0 22px 17px;padding:8px 5px;border:0;background:transparent;text-align:left;color:#496a63;font-weight:650}.history-button span{margin-left:5px;color:#85948d}
-  .named-lists{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:min(260px,calc(100vw - 24px));max-height:min(420px,70vh);overflow:auto;padding:8px;background:#fff;border:1px solid #d5dbd7;border-radius:11px;box-shadow:0 12px 30px #17352c26}.named-lists[hidden]{display:none}.named-lists h2{margin:6px 8px 9px;color:#65736f;font-size:11px;letter-spacing:.12em;text-transform:uppercase}.named-list{display:block;width:100%;margin:2px 0;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:#285a51;text-align:left;font-weight:650}.named-list:hover,.named-list.active{background:#e4ece8}.named-list.add-list{margin-top:8px;border-top:1px solid #e7e5df;border-radius:0}
+  .add-button{margin:15px 22px 17px;padding:12px 15px;border:0;border-radius:10px;background:#285a51;color:#fff;text-align:left;font-weight:700}.add-button:hover,.primary:hover{background:#1d473e}
+  .named-lists{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:min(260px,calc(100vw - 24px));max-height:min(420px,70vh);overflow:auto;padding:8px;background:#fff;border:1px solid #d5dbd7;border-radius:11px;box-shadow:0 12px 30px #17352c26}.named-lists[hidden]{display:none}.named-lists h2{margin:6px 8px 9px;color:#65736f;font-size:11px;letter-spacing:.12em;text-transform:uppercase}.named-list{display:block;width:100%;margin:2px 0;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:#285a51;text-align:left;font-weight:650}.named-list:hover,.named-list.active{background:#e4ece8}.named-list.add-list{margin-top:8px;border-top:1px solid #e7e5df;border-radius:0}.show-completed{display:flex;align-items:center;gap:9px;margin:8px 2px 2px;padding:11px 8px 5px;border-top:1px solid #e7e5df;color:#285a51;font-weight:650;cursor:pointer}.show-completed input{width:16px;height:16px;accent-color:#285a51}
   .detail-pane{min-width:0;overflow:auto;padding:34px clamp(25px,5vw,70px);background:#f7f5ef}.eyebrow{margin:0 0 9px;color:#b97535;font-size:11px;font-weight:750;letter-spacing:.18em}.welcome{max-width:430px;margin:clamp(35px,16vh,130px) auto 0;text-align:center}.welcome-icon{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 19px;border-radius:18px;background:#e4ece8;color:#2e695e;font-size:32px}
   h2{margin:0 0 11px;color:#193b35;font-size:25px;letter-spacing:-.035em}.welcome p:last-of-type,.empty p{color:#71807a;line-height:1.5}.welcome button{margin-top:15px;padding:11px 18px;border:0;border-radius:9px;background:#285a51;color:white;font-weight:700}
   .detail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:25px}.detail-actions{display:flex;gap:8px;flex-wrap:wrap}.secondary,.primary,.danger{padding:9px 14px;border-radius:9px;font-weight:650}.secondary{border:1px solid #cbd6d0;background:#fff;color:#285a51}.primary{border:1px solid #285a51;background:#285a51;color:#fff}.danger{border:1px solid #a83f35;background:#fff;color:#a83f35}.danger:hover{background:#fff0ed}
   .detail-field{margin:0 0 23px}.detail-field>span,.task-form label{display:block;margin-bottom:8px;color:#65736f;font-size:12px;font-weight:700}.read-value{padding:13px 15px;border:1px solid #e0e1d9;border-radius:9px;background:#fbfaf7;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.muted{color:#85918b}
   .task-form{max-width:620px}.task-form label{display:block;margin-top:20px;margin-bottom:8px;color:#65736f;font-size:12px;font-weight:700}.task-form input,.task-form textarea,.task-form select{width:100%;padding:12px 13px;border:1px solid #cbd6d0;border-radius:9px;background:#fff;color:#20302d}.task-form textarea{min-height:130px;resize:vertical}.form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:24px}.form-actions .delete-trigger{margin-right:auto}.delete-confirm{margin-top:18px;padding:14px;border:1px solid #e7b8b1;border-radius:9px;background:#fff8f6}.delete-confirm p{margin:0 0 12px}.delete-confirm-actions{display:flex;gap:9px}
-  .back{display:none}.empty{padding:42px 20px;text-align:center;color:#6c7c74}.empty-icon{display:block;font-size:33px;color:#5b8974;margin-bottom:10px}.history-list{display:grid;gap:9px;margin-top:25px}.history-row{padding:14px 16px;border:1px solid #e0e1d9;border-radius:10px;background:#fbfaf7;text-align:left;color:#263b37}.history-row:hover{background:#eef3ef}.history-row strong{display:block}.history-row small{color:#74817b}.history-search{width:100%;padding:11px;border:1px solid #cbd6d0;border-radius:9px;background:#fff;margin-top:12px}
+  .back{display:none}.empty{padding:42px 20px;text-align:center;color:#6c7c74}.empty-icon{display:block;font-size:33px;color:#5b8974;margin-bottom:10px}
   @media(max-width:650px){.app-header{min-height:58px;padding:8px 15px}.logo{font-size:17px;gap:6px}.logo-icon{width:26px;height:26px}.header-actions{gap:6px}.workspace{display:block}.task-pane{height:100%;border-right:0}.detail-pane{display:none;height:100%;padding:24px 20px}.app-shell.detail-open .task-pane{display:none}.app-shell.detail-open .detail-pane{display:block}.back{display:inline-block;margin-bottom:25px;border:0;background:none;color:#285a51;font-weight:700;padding:0}}
 `;
 document.head.append(style);
@@ -37,7 +38,7 @@ new MutationObserver(() => { status.title = status.textContent; }).observe(statu
 const refreshButton = document.getElementById('refresh');
 const filterButton = document.getElementById('filter-lists');
 const filterMenu = document.getElementById('lists');
-let tasks = [], lists = [], listFilter = 'all', storeRevision = null, selectedId = null, view = 'welcome', pendingForm = null, pendingDelete = null, pendingList = null, historyQuery = '';
+let tasks = [], lists = [], listFilter = 'all', showCompleted = false, storeRevision = null, selectedId = null, view = 'welcome', pendingForm = null, pendingDelete = null, pendingList = null;
 let pendingReorder = null, reordering = false, draggedId = null;
 let refreshInFlight = null;
 const pendingStatusChanges = new Map();
@@ -84,6 +85,10 @@ function renderNamedLists() {
   }
   const add = el('button', 'named-list add-list', '＋ Add a list'); add.type = 'button';
   add.addEventListener('click', () => { closeFilterMenu(); setView('create-list'); }); area.append(add);
+  const completedLabel = el('label', 'show-completed');
+  const completedInput = el('input'); completedInput.type = 'checkbox'; completedInput.checked = showCompleted;
+  completedInput.addEventListener('change', () => { showCompleted = completedInput.checked; renderList(); });
+  completedLabel.append(completedInput, el('span', '', 'Show completed')); area.append(completedLabel);
 }
 function closeFilterMenu() { filterMenu.hidden = true; filterButton.setAttribute('aria-expanded', 'false'); }
 function inSelectedList(task) { return listFilter === 'all' || (listFilter === 'none' ? task.listId === null : task.listId === listFilter); }
@@ -93,18 +98,13 @@ function renderList() {
   const totalOpen = tasks.filter(task => task.status === 'open').length;
   document.getElementById('open-count').textContent = `${open.length} / ${totalOpen}`;
   filterButton.setAttribute('aria-label', `Filter tasks by list; ${open.length} of ${totalOpen} open tasks visible`);
-  document.getElementById('completed-count').textContent = tasks.filter(task => task.status === 'completed' && inSelectedList(task)).length;
+  const groups = taskGroups(tasks, listFilter, showCompleted, new Date());
   list.replaceChildren();
-  if (!open.length) {
+  if (groups.every(([, group]) => !group.length)) {
     const empty = el('div', 'empty');
     empty.append(el('span', 'empty-icon', '✓'), el('h2', '', 'No tasks in this view'), el('p', '', 'Add a task when something comes up.'));
     list.append(empty); return;
   }
-  const now = new Date();
-  const active = open.filter(task => !startsLater(task, now));
-  const groups = [['Overdue', active.filter(task => dueDisplay(task, now)?.overdue), 'overdue'],
-    ['Current Tasks', active.filter(task => !dueDisplay(task, now)?.overdue), ''],
-    ['Upcoming', open.filter(task => startsLater(task, now)), 'upcoming']];
   for (const [label, group, kind] of groups) {
     if (!group.length) continue;
     if (label) {
@@ -124,6 +124,9 @@ function taskRow(task, kind, group, index) {
   select.setAttribute('aria-label', `View ${task.title}`);
   const copy = el('span', 'task-copy'); copy.append(el('strong', '', task.title));
   if (task.notes) copy.append(el('small', '', task.notes));
+  if (task.status === 'completed') copy.append(el('small', '', task.completedAt
+    ? `Completed ${new Date(task.completedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`
+    : 'Completion date unavailable'));
   if (listFilter === 'all') copy.append(el('small', '', listName(task.listId)));
   select.append(copy); select.addEventListener('click', () => setView('details', task.id));
   const handle = el('span', 'drag-handle', '⠿'); handle.draggable = true;
@@ -149,8 +152,9 @@ function taskRow(task, kind, group, index) {
     const destination = index + (after ? 1 : 0) - (from < index + (after ? 1 : 0) ? 1 : 0);
     moveTask(draggedId, destination); draggedId = null;
   });
-  row.append(circle, handle, select);
-  const due = dueDisplay(task);
+  if (task.status === 'completed') row.append(circle, select);
+  else row.append(circle, handle, select);
+  const due = task.status === 'open' ? dueDisplay(task) : null;
   if (kind === 'upcoming') row.append(el('span', 'task-start', startDisplay(task)));
   if (due) row.append(el('span', `task-due ${due.overdue ? 'urgent' : ''}`, due.label));
   row.append(el('span', 'chevron', '›'));
@@ -162,7 +166,6 @@ function renderDetail() {
   back.addEventListener('click', () => setView('welcome')); detail.append(back);
   if (view === 'create' || view === 'edit') return renderForm();
   if (view === 'create-list') return renderListForm();
-  if (view === 'history') return renderHistory();
   const task = currentTask();
   if (view === 'details' && task) {
     const top = el('div', 'detail-top');
@@ -177,6 +180,9 @@ function renderDetail() {
     field('Start', task.startDate ? `${task.startDate}${task.startTime ? ` at ${task.startTime}` : ''}` : 'No start date');
     field('Due', task.dueDate ? `${task.dueDate}${task.dueTime ? ` at ${task.dueTime}` : ''}` : 'No due date');
     field('Status', task.status === 'open' ? 'Open' : 'Completed');
+    if (task.status === 'completed') field('Completed', task.completedAt
+      ? new Date(task.completedAt).toLocaleString()
+      : 'Completion date unavailable');
     return;
   }
   const welcome = el('div', 'welcome');
@@ -290,22 +296,6 @@ async function deleteTask(task, button) {
   } catch (error) { status.textContent = `Could not delete task: ${error.message ?? String(error)}`; }
   finally { button.disabled = false; }
 }
-function renderHistory() {
-  detail.append(el('p', 'eyebrow', 'TASK HISTORY'), el('h2', '', 'Completed tasks'));
-  const search = el('input', 'history-search'); search.type = 'search'; search.placeholder = 'Search completed tasks'; search.value = historyQuery; search.setAttribute('aria-label', 'Search completed tasks'); detail.append(search);
-  const results = el('div', 'history-list'); detail.append(results);
-  const draw = () => {
-    results.replaceChildren();
-    const found = tasks.filter(task => task.status === 'completed' && inSelectedList(task) && `${task.title} ${task.notes}`.toLowerCase().includes(search.value.toLowerCase()));
-    if (!found.length) { results.append(el('p', 'muted', 'No matching completed tasks.')); return; }
-    for (const task of found.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
-      const row = el('button', 'history-row'); row.type = 'button';
-      row.append(el('strong', '', task.title), el('small', '', `Last changed · ${new Date(task.updatedAt).toLocaleDateString()}`));
-      row.addEventListener('click', () => setView('details', task.id)); results.append(row);
-    }
-  };
-  search.addEventListener('input', () => { historyQuery = search.value; draw(); }); draw();
-}
 function refresh() {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = loadTasks().finally(() => { refreshInFlight = null; });
@@ -417,7 +407,6 @@ filterButton.addEventListener('click', () => {
 document.addEventListener('click', event => { if (!event.target.closest('.filter-wrap')) closeFilterMenu(); });
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !filterMenu.hidden) { closeFilterMenu(); filterButton.focus(); } });
 document.getElementById('add-task').addEventListener('click', () => setView('create'));
-document.getElementById('history').addEventListener('click', () => setView('history'));
 setInterval(() => { if (!document.hidden && view !== 'create' && view !== 'edit') renderList(); }, 60000);
 startAutoRefresh({ document, refresh, setInterval });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view !== 'create' && view !== 'edit') renderList(); });

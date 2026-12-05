@@ -29,9 +29,63 @@ test('create, list, update, complete, backup, and restart', async t => {
   const completed = await hub.complete({ operationId: randomUUID(), id: created.id, expectedRevision: 2 });
   assert.equal(completed.status, 'completed');
   assert.equal(completed.revision, 3);
+  assert.equal(completed.completedAt, '2026-11-07T12:00:00.000Z');
   assert.deepEqual(await new TaskHub(new JsonFileStore(path)).list(), [completed]);
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 6);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 7);
   assert.equal((await readFile(path + '.bak', 'utf8')).includes('2 percent'), true);
+});
+
+test('completion date survives edits and clears when reopened', async t => {
+  const { store } = await fixture(t);
+  let stamp = '2026-12-05T10:00:00.000Z';
+  const hub = new TaskHub(store, { now: () => stamp });
+  const created = await hub.create({ operationId: randomUUID(), title: 'Cycle' });
+  assert.equal(created.completedAt, null);
+  stamp = '2026-12-05T11:00:00.000Z';
+  const completed = await hub.complete({ operationId: randomUUID(), id: created.id, expectedRevision: 1 });
+  assert.equal(completed.completedAt, stamp);
+  stamp = '2026-12-06T12:00:00.000Z';
+  const edited = await hub.update({ operationId: randomUUID(), id: created.id, expectedRevision: 2, notes: 'Later edit' });
+  assert.equal(edited.completedAt, completed.completedAt);
+  const reopened = await hub.reopen({ operationId: randomUUID(), id: created.id, expectedRevision: 3 });
+  assert.equal(reopened.completedAt, null);
+  stamp = '2026-12-07T13:00:00.000Z';
+  const completedAgain = await hub.complete({ operationId: randomUUID(), id: created.id, expectedRevision: 4 });
+  assert.equal(completedAgain.completedAt, stamp);
+});
+
+test('version 6 completed tasks migrate with unknown dates and preserve old retries', async t => {
+  const { hub, path } = await fixture(t);
+  const created = await hub.create({ operationId: randomUUID(), title: 'Older completed task' });
+  const operationId = randomUUID();
+  await hub.complete({ operationId, id: created.id, expectedRevision: 1 });
+  const old = JSON.parse(await readFile(path, 'utf8'));
+  old.version = 6;
+  for (const task of old.tasks) delete task.completedAt;
+  for (const entry of Object.values(old.operations)) delete entry.result.completedAt;
+  await writeFile(path, JSON.stringify(old));
+  assert.equal((await hub.list())[0].completedAt, null);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 6);
+  const prior = await hub.complete({ operationId, id: created.id, expectedRevision: 1 });
+  assert.equal(Object.hasOwn(prior, 'completedAt'), false);
+  const edited = await hub.update({ operationId: randomUUID(), id: created.id, expectedRevision: 2, notes: 'Migrated' });
+  assert.equal(edited.completedAt, null);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 7);
+});
+
+test('version 7 rejects missing or invalid completion dates', async t => {
+  const { hub, path } = await fixture(t);
+  await hub.create({ operationId: randomUUID(), title: 'Validate completion' });
+  const doc = JSON.parse(await readFile(path, 'utf8'));
+  delete doc.tasks[0].completedAt;
+  await writeFile(path, JSON.stringify(doc));
+  await assert.rejects(hub.list(), { code: 'DATA_CORRUPT' });
+  doc.tasks[0].completedAt = '2026-12-05T12:00:00.000Z';
+  await writeFile(path, JSON.stringify(doc));
+  await assert.rejects(hub.list(), { code: 'DATA_CORRUPT' });
+  doc.tasks[0].completedAt = 'not a date';
+  await writeFile(path, JSON.stringify(doc));
+  await assert.rejects(hub.list(), { code: 'DATA_CORRUPT' });
 });
 
 test('every write is idempotent and rejects operation ID reuse with different arguments', async t => {
@@ -95,7 +149,7 @@ test('named lists group tasks and migrate version 4 data', async t => {
   const restarted = new TaskHub(new JsonFileStore(path));
   assert.deepEqual((await restarted.snapshot()).lists, [created]);
   assert.deepEqual((await restarted.list()).map(item => item.listId), [created.id, null]);
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 6);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 7);
   const invalid = JSON.parse(await readFile(path, 'utf8'));
   invalid.lists.push({ id: randomUUID(), name: 'ERRANDS' });
   await writeFile(path, JSON.stringify(invalid));
@@ -144,7 +198,7 @@ test('start date and time persist, update, clear, and migrate version 5', async 
   assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 5);
   await hub.update({ operationId: randomUUID(), id: task.id, expectedRevision: 3, notes: 'Migrated' });
   const migrated = JSON.parse(await readFile(path, 'utf8'));
-  assert.equal(migrated.version, 6);
+  assert.equal(migrated.version, 7);
   assert.equal(migrated.tasks[0].startDate, null);
   assert.equal(migrated.tasks[0].startTime, null);
 });
@@ -222,7 +276,7 @@ test('version 3 gains the previous Board order on the next write', async t => {
   assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 3);
   await hub.update({ operationId: randomUUID(), id: later.id, expectedRevision: 1, notes: 'edited' });
   const stored = JSON.parse(await readFile(path, 'utf8'));
-  assert.equal(stored.version, 6);
+  assert.equal(stored.version, 7);
   assert.deepEqual(stored.taskOrder, [sooner.id, later.id]);
   assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).version, 3);
 });
@@ -233,11 +287,11 @@ test('version 1 is read and migrated on first successful write, preserving field
     createdAt: '2026-11-07T10:00:00.000Z', updatedAt: '2026-11-07T10:00:00.000Z' };
   const source = JSON.stringify({ version: 1, tasks: [old] });
   await writeFile(path, source);
-  assert.deepEqual(await hub.list(), [{ ...old, dueTime: null, startDate: null, startTime: null, listId: null, revision: 1 }]);
+  assert.deepEqual(await hub.list(), [{ ...old, dueTime: null, startDate: null, startTime: null, completedAt: null, listId: null, revision: 1 }]);
   assert.equal(await readFile(path, 'utf8'), source);
   await hub.complete({ operationId: randomUUID(), id: old.id, expectedRevision: 1 });
   const stored = JSON.parse(await readFile(path, 'utf8'));
-  assert.equal(stored.version, 6);
+  assert.equal(stored.version, 7);
   assert.equal(stored.tasks[0].id, old.id);
   assert.equal(stored.tasks[0].createdAt, old.createdAt);
   assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).version, 1);
@@ -258,7 +312,7 @@ test('version 2 migration preserves date-only task and operation retry', async t
   assert.deepEqual(await hub.create({ operationId, title: task.title, dueDate: task.dueDate }), task);
   const updated = await hub.update({ operationId: randomUUID(), id: task.id, expectedRevision: 1, dueTime: '14:30' });
   assert.equal(updated.dueTime, '14:30');
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 6);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 7);
   assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).version, 2);
   assert.deepEqual(await hub.create({ operationId, title: task.title, dueDate: task.dueDate }), task);
 });

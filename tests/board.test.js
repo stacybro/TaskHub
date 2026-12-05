@@ -46,10 +46,12 @@ test('board serves TaskUI-style UI and performs disposable CRUD and status write
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const tools = await request('tools/list');
   assert.deepEqual(tools.result.tools.map(tool => tool.name).sort(), ['board_complete_task', 'board_create_list', 'board_create_task', 'board_delete_task', 'board_reopen_task', 'board_reorder_task', 'board_tasks', 'board_update_task', 'show_task_board']);
-  const resource = await request('resources/read', { uri: 'ui://taskhub/board-v17.html' });
+  const resource = await request('resources/read', { uri: 'ui://taskhub/board-v19.html' });
   const html = resource.result.contents[0].text;
   assert.match(html, /Complete/);
-  assert.match(html, /Task History/);
+  assert.match(html, /Show completed/);
+  assert.match(html, /Completion date unavailable/);
+  assert.doesNotMatch(html, /Task History|id="history"|history-search/);
   assert.match(html, /Add task/);
   assert.match(html, /Add a list/);
   assert.match(html, /All tasks/);
@@ -116,6 +118,7 @@ test('board serves TaskUI-style UI and performs disposable CRUD and status write
   const completed = await request('tools/call', { name: 'board_complete_task', arguments: arguments_ });
   assert.equal(completed.result.structuredContent.data.status, 'completed');
   assert.equal(completed.result.structuredContent.data.revision, 2);
+  assert.match(completed.result.structuredContent.data.completedAt, /^\d{4}-\d{2}-\d{2}T/);
   const repeated = await request('tools/call', { name: 'board_complete_task', arguments: arguments_ });
   assert.deepEqual(repeated.result.structuredContent.data, completed.result.structuredContent.data);
   const conflict = await request('tools/call', { name: 'board_complete_task', arguments: { ...arguments_, operationId: randomUUID() } });
@@ -124,6 +127,7 @@ test('board serves TaskUI-style UI and performs disposable CRUD and status write
   const reopened = await request('tools/call', { name: 'board_reopen_task', arguments: reopenArguments });
   assert.equal(reopened.result.structuredContent.data.status, 'open');
   assert.equal(reopened.result.structuredContent.data.revision, 3);
+  assert.equal(reopened.result.structuredContent.data.completedAt, null);
   const repeatedReopen = await request('tools/call', { name: 'board_reopen_task', arguments: reopenArguments });
   assert.deepEqual(repeatedReopen.result.structuredContent.data, reopened.result.structuredContent.data);
   const staleReopen = await request('tools/call', { name: 'board_reopen_task', arguments: { ...reopenArguments, operationId: randomUUID() } });

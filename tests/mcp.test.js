@@ -66,6 +66,7 @@ test('MCP server lists tools and persists a task across process restarts', async
   const task = created.result.structuredContent.data;
   assert.equal(created.result.structuredContent.ok, true);
   assert.equal(task.dueTime, '13:30');
+  assert.equal(task.completedAt, null);
   assert.equal(task.startTime, '09:00');
   assert.equal(task.listId, createdList.result.structuredContent.data.id);
   first.close();

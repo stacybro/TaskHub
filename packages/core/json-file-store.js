@@ -17,7 +17,7 @@ export class JsonFileStore {
         } catch (backupError) {
           if (backupError.code !== 'ENOENT') throw backupError;
         }
-        return { version: 6, storeRevision: 0, tasks: [], lists: [], taskOrder: [], operations: {} };
+        return { version: 7, storeRevision: 0, tasks: [], lists: [], taskOrder: [], operations: {} };
       }
       if (error instanceof SyntaxError) throw new TaskHubError('DATA_CORRUPT', 'Task data is not valid JSON; inspect the backup before recovery');
       throw error;

@@ -78,7 +78,7 @@ function clockTime(value, name) {
 export function validateDocument(data) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.tasks))
     throw new TaskHubError('DATA_CORRUPT', 'Task data is invalid');
-  if (![1, 2, 3, 4, 5, 6].includes(data.version))
+  if (![1, 2, 3, 4, 5, 6, 7].includes(data.version))
     throw new TaskHubError('UNSUPPORTED_VERSION', 'Unsupported task data version');
   const ids = new Set();
   const lists = data.version >= 5 ? data.lists : [];
@@ -104,18 +104,24 @@ export function validateDocument(data) {
       if (data.version < 3 && Object.hasOwn(task, 'dueTime')) throw new Error('unexpected dueTime');
       if (data.version >= 5 && Object.hasOwn(task, 'listId') &&
           task.listId !== null && !listIds.has(task.listId)) throw new Error('invalid listId');
-      if (data.version === 6 && (!Object.hasOwn(task, 'startDate') || !Object.hasOwn(task, 'startTime'))) throw new Error('missing start fields');
+      if (data.version >= 6 && (!Object.hasOwn(task, 'startDate') || !Object.hasOwn(task, 'startTime'))) throw new Error('missing start fields');
+      if (data.version >= 7 && !Object.hasOwn(task, 'completedAt')) throw new Error('missing completion date');
       const fields = normalizeCreate({ title: task.title, notes: task.notes, dueDate: task.dueDate,
         ...(data.version >= 3 ? { dueTime: task.dueTime } : {}),
-        ...(data.version === 6 ? { startDate: task.startDate, startTime: task.startTime } : {}) });
+        ...(data.version >= 6 ? { startDate: task.startDate, startTime: task.startTime } : {}) });
       if (fields.title !== task.title || fields.notes !== task.notes ||
           (task.status !== 'open' && task.status !== 'completed')) throw new Error('invalid task');
       for (const stamp of [task.createdAt, task.updatedAt])
         if (typeof stamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(stamp) ||
             Number.isNaN(Date.parse(stamp))) throw new Error('invalid timestamp');
+      if (data.version >= 7 && task.completedAt !== null &&
+          (task.status !== 'completed' || typeof task.completedAt !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(task.completedAt) ||
+            Number.isNaN(Date.parse(task.completedAt)))) throw new Error('invalid completion date');
       if (data.version >= 2) revision(task.revision, 'revision');
       return { ...task, dueTime: data.version >= 3 ? task.dueTime : null,
-        startDate: data.version === 6 ? task.startDate : null, startTime: data.version === 6 ? task.startTime : null,
+        startDate: data.version >= 6 ? task.startDate : null, startTime: data.version >= 6 ? task.startTime : null,
+        completedAt: data.version >= 7 ? task.completedAt : null,
         listId: data.version >= 5 ? task.listId ?? null : null,
         revision: data.version === 1 ? 1 : task.revision };
     } catch { throw new TaskHubError('DATA_CORRUPT', 'Task data contains an invalid record'); }
@@ -143,6 +149,10 @@ export function validateDocument(data) {
           ...(Object.hasOwn(entry.result, 'startTime') ? { startTime: entry.result.startTime } : {}) });
         revision(entry.result.revision, 'result revision');
         if (entry.result.status !== 'open' && entry.result.status !== 'completed') throw new Error('result status');
+        if (Object.hasOwn(entry.result, 'completedAt') && entry.result.completedAt !== null &&
+            (entry.result.status !== 'completed' || typeof entry.result.completedAt !== 'string' ||
+              !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(entry.result.completedAt) ||
+              Number.isNaN(Date.parse(entry.result.completedAt)))) throw new Error('result completion date');
       } catch { throw new TaskHubError('DATA_CORRUPT', 'Task data contains an invalid operation record'); }
     }
   }
@@ -152,7 +162,7 @@ export function validateDocument(data) {
   const initialOrder = [...tasks].sort((a, b) =>
     `${a.dueDate ?? '9999-12-31'}T${a.dueTime ?? '23:59'}`.localeCompare(`${b.dueDate ?? '9999-12-31'}T${b.dueTime ?? '23:59'}`) ||
     b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)).map(task => task.id);
-  return { version: 6, storeRevision: data.version === 1 ? 0 : data.storeRevision,
+  return { version: 7, storeRevision: data.version === 1 ? 0 : data.storeRevision,
     tasks, lists, taskOrder: data.version >= 4 ? data.taskOrder : initialOrder,
     operations: data.version === 1 ? {} : data.operations };
 }

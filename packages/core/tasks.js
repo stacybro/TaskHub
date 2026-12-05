@@ -34,7 +34,7 @@ export class TaskHub {
         throw new TaskHubError('NOT_FOUND', 'List not found');
       const task = { id: this.id(), ...args, listId: args.listId ?? null, dueTime: args.dueTime ?? null,
         startDate: args.startDate ?? null, startTime: args.startTime ?? null,
-        status: 'open', revision: 1, createdAt: stamp, updatedAt: stamp };
+        status: 'open', revision: 1, createdAt: stamp, updatedAt: stamp, completedAt: null };
       doc.tasks.push(task);
       doc.taskOrder.push(task.id);
       return task;
@@ -67,8 +67,9 @@ export class TaskHub {
     return this.write(operationId, 'complete', args, doc => {
       const index = findTask(doc, id, expectedRevision);
       const current = doc.tasks[index];
+      const stamp = this.now();
       const task = current.status === 'completed' ? current :
-        { ...current, status: 'completed', revision: current.revision + 1, updatedAt: this.now() };
+        { ...current, status: 'completed', revision: current.revision + 1, updatedAt: stamp, completedAt: stamp };
       doc.tasks[index] = task;
       return task;
     });
@@ -81,7 +82,7 @@ export class TaskHub {
       const index = findTask(doc, id, expectedRevision);
       const current = doc.tasks[index];
       const task = current.status === 'open' ? current :
-        { ...current, status: 'open', revision: current.revision + 1, updatedAt: this.now() };
+        { ...current, status: 'open', revision: current.revision + 1, updatedAt: this.now(), completedAt: null };
       doc.tasks[index] = task;
       return task;
     });
