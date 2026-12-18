@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { TaskHubError, normalizeCreate, normalizeUpdate, normalizeListName, uuid, revision } from './validation.js';
+import { nextOccurrence, shiftDate, dayDifference } from './recurrence.js';
 
 export class TaskHub {
   constructor(store, { now = () => new Date().toISOString(), id = randomUUID } = {}) {
@@ -33,7 +34,7 @@ export class TaskHub {
       if (args.listId && !doc.lists.some(list => list.id === args.listId))
         throw new TaskHubError('NOT_FOUND', 'List not found');
       const task = { id: this.id(), ...args, listId: args.listId ?? null, dueTime: args.dueTime ?? null,
-        startDate: args.startDate ?? null, startTime: args.startTime ?? null,
+        startDate: args.startDate ?? null, startTime: args.startTime ?? null, recurrence: args.recurrence ?? null,
         status: 'open', revision: 1, createdAt: stamp, updatedAt: stamp, completedAt: null };
       doc.tasks.push(task);
       doc.taskOrder.push(task.id);
@@ -56,6 +57,8 @@ export class TaskHub {
         revision: doc.tasks[index].revision + 1, updatedAt: this.now() };
       if (task.dueTime && !task.dueDate) throw new TaskHubError('INVALID_INPUT', 'dueTime requires a dueDate');
       if (task.startTime && !task.startDate) throw new TaskHubError('INVALID_INPUT', 'startTime requires a startDate');
+      if (task.recurrence && !task.dueDate && !task.startDate)
+        throw new TaskHubError('INVALID_INPUT', 'recurrence requires a startDate or dueDate');
       doc.tasks[index] = task;
       return task;
     });
@@ -71,6 +74,18 @@ export class TaskHub {
       const task = current.status === 'completed' ? current :
         { ...current, status: 'completed', revision: current.revision + 1, updatedAt: stamp, completedAt: stamp };
       doc.tasks[index] = task;
+      if (current.status === 'open' && current.recurrence) {
+        const anchor = current.dueDate ?? current.startDate;
+        let nextDate;
+        try { nextDate = nextOccurrence(current.recurrence, anchor, stamp); }
+        catch { throw new TaskHubError('INVALID_INPUT', 'No later recurrence date is available'); }
+        const delta = dayDifference(anchor, nextDate);
+        const next = { ...current, id: this.id(), startDate: shiftDate(current.startDate, delta),
+          dueDate: shiftDate(current.dueDate, delta), status: 'open', revision: 1,
+          createdAt: stamp, updatedAt: stamp, completedAt: null };
+        doc.tasks.push(next);
+        doc.taskOrder.push(next.id);
+      }
       return task;
     });
   }
@@ -82,7 +97,8 @@ export class TaskHub {
       const index = findTask(doc, id, expectedRevision);
       const current = doc.tasks[index];
       const task = current.status === 'open' ? current :
-        { ...current, status: 'open', revision: current.revision + 1, updatedAt: this.now(), completedAt: null };
+        { ...current, status: 'open', revision: current.revision + 1, updatedAt: this.now(), completedAt: null,
+          recurrence: null };
       doc.tasks[index] = task;
       return task;
     });

@@ -18,6 +18,60 @@ async function fixture(t) {
   return { hub, store, path };
 }
 
+test('recurrence advances atomically and preserves completed occurrences', async t => {
+  const { hub, path } = await fixture(t);
+  const operationId = randomUUID();
+  const original = await hub.create({ operationId: randomUUID(), title: 'Water plants',
+    startDate: '2026-11-06', dueDate: '2026-11-07', dueTime: '09:00',
+    recurrence: { kind: 'daily' } });
+  const completed = await hub.complete({ operationId, id: original.id, expectedRevision: 1 });
+  const tasks = await hub.list();
+  assert.equal(tasks.length, 2);
+  assert.equal(completed.completedAt, '2026-11-07T12:00:00.000Z');
+  assert.equal(tasks[1].dueDate, '2026-11-08');
+  assert.equal(tasks[1].startDate, '2026-11-07');
+  assert.equal(tasks[1].dueTime, '09:00');
+  assert.deepEqual(await hub.complete({ operationId, id: original.id, expectedRevision: 1 }), completed);
+  assert.equal((await hub.list()).length, 2);
+  assert.equal((await new TaskHub(new JsonFileStore(path)).list()).length, 2);
+  const reopened = await hub.reopen({ operationId: randomUUID(), id: original.id, expectedRevision: 2 });
+  assert.equal(reopened.recurrence, null);
+});
+
+test('recurrence rules skip missed dates and reject invalid schedules', async t => {
+  const { hub } = await fixture(t);
+  for (const [rule, expected] of [
+    [{ kind: 'weekdays' }, '2026-11-09'],
+    [{ kind: 'weekly', days: [1, 3] }, '2026-11-09'],
+    [{ kind: 'monthly', days: [5, 15] }, '2026-11-15']
+  ]) {
+    const task = await hub.create({ operationId: randomUUID(), title: 'Cycle', dueDate: '2026-11-01', recurrence: rule });
+    await hub.complete({ operationId: randomUUID(), id: task.id, expectedRevision: 1 });
+    const next = (await hub.list()).find(item => item.status === 'open' && item.id !== task.id &&
+      item.title === 'Cycle' && item.dueDate === expected);
+    assert.ok(next);
+  }
+  await assert.rejects(hub.create({ operationId: randomUUID(), title: 'No date', recurrence: { kind: 'daily' } }), { code: 'INVALID_INPUT' });
+  await assert.rejects(hub.create({ operationId: randomUUID(), title: 'Bad days', dueDate: '2026-11-07', recurrence: { kind: 'weekly', days: [7] } }), { code: 'INVALID_INPUT' });
+});
+
+test('version 7 tasks migrate to a null recurrence and version 8 validates rules', async t => {
+  const { hub, path } = await fixture(t);
+  const task = await hub.create({ operationId: randomUUID(), title: 'Legacy' });
+  const document = JSON.parse(await readFile(path, 'utf8'));
+  document.version = 7;
+  delete document.tasks[0].recurrence;
+  await writeFile(path, JSON.stringify(document));
+  assert.equal((await hub.list())[0].recurrence, null);
+  const updated = await hub.update({ operationId: randomUUID(), id: task.id, expectedRevision: 1, notes: 'migrated' });
+  assert.equal(updated.recurrence, null);
+  const migrated = JSON.parse(await readFile(path, 'utf8'));
+  assert.equal(migrated.version, 8);
+  migrated.tasks[0].recurrence = { kind: 'weekly', days: [8] };
+  await writeFile(path, JSON.stringify(migrated));
+  await assert.rejects(hub.list(), { code: 'DATA_CORRUPT' });
+});
+
 test('create, list, update, complete, backup, and restart', async t => {
   const { hub, path } = await fixture(t);
   const created = await hub.create({ operationId: randomUUID(), title: ' Buy milk ', dueDate: '2026-11-09' });
@@ -31,7 +85,7 @@ test('create, list, update, complete, backup, and restart', async t => {
   assert.equal(completed.revision, 3);
   assert.equal(completed.completedAt, '2026-11-07T12:00:00.000Z');
   assert.deepEqual(await new TaskHub(new JsonFileStore(path)).list(), [completed]);
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 7);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 8);
   assert.equal((await readFile(path + '.bak', 'utf8')).includes('2 percent'), true);
 });
 
@@ -70,7 +124,7 @@ test('version 6 completed tasks migrate with unknown dates and preserve old retr
   assert.equal(Object.hasOwn(prior, 'completedAt'), false);
   const edited = await hub.update({ operationId: randomUUID(), id: created.id, expectedRevision: 2, notes: 'Migrated' });
   assert.equal(edited.completedAt, null);
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 7);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 8);
 });
 
 test('version 7 rejects missing or invalid completion dates', async t => {
@@ -149,7 +203,7 @@ test('named lists group tasks and migrate version 4 data', async t => {
   const restarted = new TaskHub(new JsonFileStore(path));
   assert.deepEqual((await restarted.snapshot()).lists, [created]);
   assert.deepEqual((await restarted.list()).map(item => item.listId), [created.id, null]);
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 7);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 8);
   const invalid = JSON.parse(await readFile(path, 'utf8'));
   invalid.lists.push({ id: randomUUID(), name: 'ERRANDS' });
   await writeFile(path, JSON.stringify(invalid));
@@ -198,7 +252,7 @@ test('start date and time persist, update, clear, and migrate version 5', async 
   assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 5);
   await hub.update({ operationId: randomUUID(), id: task.id, expectedRevision: 3, notes: 'Migrated' });
   const migrated = JSON.parse(await readFile(path, 'utf8'));
-  assert.equal(migrated.version, 7);
+  assert.equal(migrated.version, 8);
   assert.equal(migrated.tasks[0].startDate, null);
   assert.equal(migrated.tasks[0].startTime, null);
 });
@@ -276,7 +330,7 @@ test('version 3 gains the previous Board order on the next write', async t => {
   assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 3);
   await hub.update({ operationId: randomUUID(), id: later.id, expectedRevision: 1, notes: 'edited' });
   const stored = JSON.parse(await readFile(path, 'utf8'));
-  assert.equal(stored.version, 7);
+  assert.equal(stored.version, 8);
   assert.deepEqual(stored.taskOrder, [sooner.id, later.id]);
   assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).version, 3);
 });
@@ -287,11 +341,11 @@ test('version 1 is read and migrated on first successful write, preserving field
     createdAt: '2026-11-07T10:00:00.000Z', updatedAt: '2026-11-07T10:00:00.000Z' };
   const source = JSON.stringify({ version: 1, tasks: [old] });
   await writeFile(path, source);
-  assert.deepEqual(await hub.list(), [{ ...old, dueTime: null, startDate: null, startTime: null, completedAt: null, listId: null, revision: 1 }]);
+  assert.deepEqual(await hub.list(), [{ ...old, dueTime: null, startDate: null, startTime: null, completedAt: null, recurrence: null, listId: null, revision: 1 }]);
   assert.equal(await readFile(path, 'utf8'), source);
   await hub.complete({ operationId: randomUUID(), id: old.id, expectedRevision: 1 });
   const stored = JSON.parse(await readFile(path, 'utf8'));
-  assert.equal(stored.version, 7);
+  assert.equal(stored.version, 8);
   assert.equal(stored.tasks[0].id, old.id);
   assert.equal(stored.tasks[0].createdAt, old.createdAt);
   assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).version, 1);
@@ -312,7 +366,7 @@ test('version 2 migration preserves date-only task and operation retry', async t
   assert.deepEqual(await hub.create({ operationId, title: task.title, dueDate: task.dueDate }), task);
   const updated = await hub.update({ operationId: randomUUID(), id: task.id, expectedRevision: 1, dueTime: '14:30' });
   assert.equal(updated.dueTime, '14:30');
-  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 7);
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).version, 8);
   assert.equal(JSON.parse(await readFile(path + '.bak', 'utf8')).version, 2);
   assert.deepEqual(await hub.create({ operationId, title: task.title, dueDate: task.dueDate }), task);
 });

@@ -49,6 +49,7 @@ const dueTime = z.unknown().describe('Optional local 24-hour HH:mm time or null;
 const startDate = z.unknown().describe('Optional local start date as YYYY-MM-DD or null');
 const startTime = z.unknown().describe('Optional local 24-hour HH:mm time or null; requires startDate');
 const listId = z.unknown().describe('List UUID from list_lists, or null for No list');
+const recurrence = z.unknown().describe('null or {kind:"daily"|"weekdays"|"weekly"|"monthly", days?:number[]}; weekly days use Sunday=0 through Saturday=6, monthly days use 1 through 31; requires a start or due date');
 
 function response(body, isError = false) {
   return { isError, content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body };
@@ -79,12 +80,12 @@ serveStdio(() => {
   }, handler(input => tasks.createList(input)));
   server.registerTool('create_task', {
     description: 'Create a task ONLY on explicit user request. Never create examples. Generate a UUID operationId once per requested write and reuse it on retries.',
-    inputSchema: z.object({ operationId, title, notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), startDate: startDate.optional(), startTime: startTime.optional(), listId: listId.optional() }).passthrough()
+    inputSchema: z.object({ operationId, title, notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), startDate: startDate.optional(), startTime: startTime.optional(), listId: listId.optional(), recurrence: recurrence.optional() }).passthrough()
   }, handler(input => tasks.create(input)));
   server.registerTool('update_task', {
     description: 'Update a task after an explicit request. First list tasks to obtain expectedRevision. Generate a UUID operationId once and reuse it on retries. On conflict, do not overwrite.',
     inputSchema: z.object({ operationId, id: taskId, expectedRevision, title: title.optional(),
-      notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), startDate: startDate.optional(), startTime: startTime.optional(), listId: listId.optional() }).passthrough()
+      notes: notes.optional(), dueDate: dueDate.optional(), dueTime: dueTime.optional(), startDate: startDate.optional(), startTime: startTime.optional(), listId: listId.optional(), recurrence: recurrence.optional() }).passthrough()
   }, handler(input => tasks.update(input)));
   server.registerTool('complete_task', {
     description: 'Complete a task after an explicit request. First list tasks to obtain expectedRevision. Generate a UUID operationId once and reuse it on retries. On conflict, do not overwrite.',

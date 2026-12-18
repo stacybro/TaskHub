@@ -17,7 +17,7 @@ if (inside !== '..' && !inside.startsWith('..' + sep) && !isAbsolute(inside))
   throw new Error('Production task data must be written outside the repository.');
 
 const document = source === 'empty'
-  ? { version: 7, storeRevision: 0, tasks: [], lists: [], taskOrder: [], operations: {} }
+  ? { version: 8, storeRevision: 0, tasks: [], lists: [], taskOrder: [], operations: {} }
   : validateDocument(JSON.parse(await readFile(resolve(source), 'utf8')));
 validateDocument(document);
 await mkdir(dirname(outputPath), { recursive: true });

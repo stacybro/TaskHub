@@ -46,11 +46,13 @@ test('board serves TaskUI-style UI and performs disposable CRUD and status write
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
   const tools = await request('tools/list');
   assert.deepEqual(tools.result.tools.map(tool => tool.name).sort(), ['board_complete_task', 'board_create_list', 'board_create_task', 'board_delete_task', 'board_reopen_task', 'board_reorder_task', 'board_tasks', 'board_update_task', 'show_task_board']);
-  const resource = await request('resources/read', { uri: 'ui://taskhub/board-v19.html' });
+  const resource = await request('resources/read', { uri: 'ui://taskhub/board-v22.html' });
   const html = resource.result.contents[0].text;
   assert.match(html, /Complete/);
   assert.match(html, /Show completed/);
   assert.match(html, /Completion date unavailable/);
+  assert.doesNotMatch(html, /TASK DETAILS|EDIT TASK/);
+  assert.match(html, /schedule-inputs/);
   assert.doesNotMatch(html, /Task History|id="history"|history-search/);
   assert.match(html, /Add task/);
   assert.match(html, /Add a list/);

@@ -21,11 +21,13 @@ style.textContent = `
   .named-lists{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:min(260px,calc(100vw - 24px));max-height:min(420px,70vh);overflow:auto;padding:8px;background:#fff;border:1px solid #d5dbd7;border-radius:11px;box-shadow:0 12px 30px #17352c26}.named-lists[hidden]{display:none}.named-lists h2{margin:6px 8px 9px;color:#65736f;font-size:11px;letter-spacing:.12em;text-transform:uppercase}.named-list{display:block;width:100%;margin:2px 0;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:#285a51;text-align:left;font-weight:650}.named-list:hover,.named-list.active{background:#e4ece8}.named-list.add-list{margin-top:8px;border-top:1px solid #e7e5df;border-radius:0}.show-completed{display:flex;align-items:center;gap:9px;margin:8px 2px 2px;padding:11px 8px 5px;border-top:1px solid #e7e5df;color:#285a51;font-weight:650;cursor:pointer}.show-completed input{width:16px;height:16px;accent-color:#285a51}
   .detail-pane{min-width:0;overflow:auto;padding:34px clamp(25px,5vw,70px);background:#f7f5ef}.eyebrow{margin:0 0 9px;color:#b97535;font-size:11px;font-weight:750;letter-spacing:.18em}.welcome{max-width:430px;margin:clamp(35px,16vh,130px) auto 0;text-align:center}.welcome-icon{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 19px;border-radius:18px;background:#e4ece8;color:#2e695e;font-size:32px}
   h2{margin:0 0 11px;color:#193b35;font-size:25px;letter-spacing:-.035em}.welcome p:last-of-type,.empty p{color:#71807a;line-height:1.5}.welcome button{margin-top:15px;padding:11px 18px;border:0;border-radius:9px;background:#285a51;color:white;font-weight:700}
-  .detail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:25px}.detail-actions{display:flex;gap:8px;flex-wrap:wrap}.secondary,.primary,.danger{padding:9px 14px;border-radius:9px;font-weight:650}.secondary{border:1px solid #cbd6d0;background:#fff;color:#285a51}.primary{border:1px solid #285a51;background:#285a51;color:#fff}.danger{border:1px solid #a83f35;background:#fff;color:#a83f35}.danger:hover{background:#fff0ed}
-  .detail-field{margin:0 0 23px}.detail-field>span,.task-form label{display:block;margin-bottom:8px;color:#65736f;font-size:12px;font-weight:700}.read-value{padding:13px 15px;border:1px solid #e0e1d9;border-radius:9px;background:#fbfaf7;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.muted{color:#85918b}
-  .task-form{max-width:620px}.task-form label{display:block;margin-top:20px;margin-bottom:8px;color:#65736f;font-size:12px;font-weight:700}.task-form input,.task-form textarea,.task-form select{width:100%;padding:12px 13px;border:1px solid #cbd6d0;border-radius:9px;background:#fff;color:#20302d}.task-form textarea{min-height:130px;resize:vertical}.form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:24px}.form-actions .delete-trigger{margin-right:auto}.delete-confirm{margin-top:18px;padding:14px;border:1px solid #e7b8b1;border-radius:9px;background:#fff8f6}.delete-confirm p{margin:0 0 12px}.delete-confirm-actions{display:flex;gap:9px}
+  .detail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:12px}.detail-top h2{margin:0}.detail-actions{display:flex;gap:8px;flex-wrap:wrap}.secondary,.primary,.danger{padding:9px 14px;border-radius:9px;font-weight:650}.secondary{border:1px solid #cbd6d0;background:#fff;color:#285a51}.primary{border:1px solid #285a51;background:#285a51;color:#fff}.danger{border:1px solid #a83f35;background:#fff;color:#a83f35}.danger:hover{background:#fff0ed}
+  .task-detail,.task-form{max-width:620px}.detail-description{margin:0 0 18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.detail-description.empty{padding:0;text-align:left;color:#85918b}.detail-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.detail-chip{padding:5px 9px;border-radius:14px;background:#e7ece7;color:#36584d;font-size:12px}.detail-schedule{display:grid;gap:0}.detail-schedule>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #deddd6}.detail-schedule strong{font-weight:650}.detail-schedule span{color:#65736f;text-align:right}
+  .task-form label{display:block;margin:14px 0 6px;color:#65736f;font-size:12px;font-weight:700}.task-form input,.task-form textarea,.task-form select{width:100%;padding:9px 10px;border:1px solid #cbd6d0;border-radius:9px;background:#fff;color:#20302d}.task-form textarea{min-height:64px;resize:vertical}.inline-form .detail-top{align-items:center;margin-bottom:14px}.inline-form .title-input{min-width:0;flex:1;font-size:19px;font-weight:650}.inline-form .detail-chips{align-items:center;margin:12px 0 20px}.inline-form .detail-chips select{width:auto;max-width:100%;padding:6px 9px;border:0;border-radius:14px;background:#e7ece7;color:#36584d}.schedule-inputs{display:flex;gap:8px;min-width:0}.schedule-inputs input[type=date]{flex:1.5;min-width:0}.schedule-inputs input[type=time]{flex:1;min-width:0}.inline-form .detail-schedule>div{align-items:center}.inline-form .detail-schedule strong{min-width:45px}.form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}.form-actions .delete-trigger{margin-right:auto}.delete-confirm{margin-top:18px;padding:14px;border:1px solid #e7b8b1;border-radius:9px;background:#fff8f6}.delete-confirm p{margin:0 0 12px}.delete-confirm-actions{display:flex;gap:9px}
+  .repeat-controls{flex:1;min-width:0}.repeat-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:9px}.repeat-days[hidden]{display:none}.task-form .repeat-days label{display:flex;align-items:center;justify-content:center;gap:4px;margin:0;padding:7px 2px;border:1px solid #cbd6d0;border-radius:8px;color:#36584d;font-size:11px;cursor:pointer}.task-form .repeat-days input[type=checkbox]{width:auto;margin:0;padding:0;accent-color:#285a51}.repeat-days label:has(input:checked){background:#e7ece7;border-color:#8eaaa0}
   .back{display:none}.empty{padding:42px 20px;text-align:center;color:#6c7c74}.empty-icon{display:block;font-size:33px;color:#5b8974;margin-bottom:10px}
-  @media(max-width:650px){.app-header{min-height:58px;padding:8px 15px}.logo{font-size:17px;gap:6px}.logo-icon{width:26px;height:26px}.header-actions{gap:6px}.workspace{display:block}.task-pane{height:100%;border-right:0}.detail-pane{display:none;height:100%;padding:24px 20px}.app-shell.detail-open .task-pane{display:none}.app-shell.detail-open .detail-pane{display:block}.back{display:inline-block;margin-bottom:25px;border:0;background:none;color:#285a51;font-weight:700;padding:0}}
+  @media(max-width:650px){.app-header{min-height:58px;padding:8px 15px}.logo{font-size:17px;gap:6px}.logo-icon{width:26px;height:26px}.header-actions{gap:6px}.workspace{display:block}.task-pane{height:100%;border-right:0}.detail-pane{display:none;height:100%;padding:24px 20px}.app-shell.detail-open .task-pane{display:none}.app-shell.detail-open .detail-pane{display:block}.back{display:inline-block;margin-bottom:25px;border:0;background:none;color:#285a51;font-weight:700;padding:0}.inline-form .detail-top{align-items:stretch}.inline-form .title-input{width:100%}.inline-form .detail-schedule>div{align-items:stretch;flex-direction:column}.schedule-inputs{width:100%}}
+  @media(max-width:420px){.schedule-inputs{flex-direction:column}}
 `;
 document.head.append(style);
 
@@ -168,21 +170,26 @@ function renderDetail() {
   if (view === 'create-list') return renderListForm();
   const task = currentTask();
   if (view === 'details' && task) {
+    const content = el('div', 'task-detail');
     const top = el('div', 'detail-top');
-    const heading = el('div'); heading.append(el('p', 'eyebrow', 'TASK DETAILS'), el('h2', '', task.title));
+    const heading = el('h2', '', task.title);
     const actions = el('div', 'detail-actions');
     const toggle = el('button', 'secondary', task.status === 'open' ? 'Complete' : 'Reopen');
     toggle.addEventListener('click', () => toggleTask(task, toggle));
-    const edit = el('button', 'secondary', 'Edit'); edit.addEventListener('click', () => setView('edit', task.id));
-    actions.append(toggle, edit); top.append(heading, actions); detail.append(top);
-    field('Task name', task.title); field('Task Description', task.notes || 'No task description has been added.');
-    field('List', listName(task.listId));
-    field('Start', task.startDate ? `${task.startDate}${task.startTime ? ` at ${task.startTime}` : ''}` : 'No start date');
-    field('Due', task.dueDate ? `${task.dueDate}${task.dueTime ? ` at ${task.dueTime}` : ''}` : 'No due date');
-    field('Status', task.status === 'open' ? 'Open' : 'Completed');
-    if (task.status === 'completed') field('Completed', task.completedAt
+    const edit = el('button', 'secondary', 'Edit task'); edit.addEventListener('click', () => setView('edit', task.id));
+    actions.append(toggle, edit); top.append(heading, actions); content.append(top);
+    content.append(el('p', `detail-description ${task.notes ? '' : 'empty'}`, task.notes || 'No description'));
+    const chips = el('div', 'detail-chips');
+    chips.append(el('span', 'detail-chip', listName(task.listId)), el('span', 'detail-chip', task.status === 'open' ? 'Open' : 'Completed'));
+    content.append(chips);
+    const schedule = el('div', 'detail-schedule');
+    displayRow(schedule, 'Start', scheduleText(task.startDate, task.startTime));
+    displayRow(schedule, 'Due', scheduleText(task.dueDate, task.dueTime));
+    if (task.recurrence) displayRow(schedule, 'Repeats', recurrenceText(task.recurrence));
+    if (task.status === 'completed') displayRow(schedule, 'Completed', task.completedAt
       ? new Date(task.completedAt).toLocaleString()
-      : 'Completion date unavailable');
+      : 'Date unavailable');
+    content.append(schedule); detail.append(content);
     return;
   }
   const welcome = el('div', 'welcome');
@@ -221,34 +228,78 @@ function renderListForm() {
   });
   detail.append(form);
 }
-function field(label, value) {
-  const wrap = el('div', 'detail-field'); wrap.append(el('span', '', label), el('div', 'read-value', value)); detail.append(wrap);
+function scheduleText(date, time) {
+  if (!date) return 'Not set';
+  const value = new Date(`${date}T${time ?? '00:00'}:00`);
+  return value.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric',
+    ...(time ? { hour: 'numeric', minute: '2-digit' } : {}) });
+}
+function recurrenceText(rule) {
+  if (!rule) return 'Never';
+  if (rule.kind === 'daily') return 'Daily';
+  if (rule.kind === 'weekdays') return 'Weekdays';
+  if (rule.kind === 'weekly') return `Weekly: ${rule.days.map(day => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][day]).join(', ')}`;
+  return `Monthly: ${rule.days.join(', ')}`;
+}
+function displayRow(parent, label, value) {
+  const row = el('div'); row.append(el('strong', '', label), el('span', '', value)); parent.append(row);
 }
 function renderForm() {
   const task = view === 'edit' ? currentTask() : null;
-  const form = el('form', 'task-form');
-  form.append(el('p', 'eyebrow', task ? 'EDIT TASK' : 'NEW TASK'), el('h2', '', task ? 'Edit task' : 'Add task'));
-  const titleLabel = el('label', '', 'Task name *'); titleLabel.htmlFor = 'task-title';
-  const title = el('input'); title.id = 'task-title'; title.required = true; title.maxLength = 200; title.placeholder = 'What needs doing?'; title.value = task?.title ?? '';
-  const notesLabel = el('label', '', 'Task Description'); notesLabel.htmlFor = 'task-notes';
-  const notes = el('textarea'); notes.id = 'task-notes'; notes.maxLength = 10000; notes.placeholder = 'Add helpful details…'; notes.value = task?.notes ?? '';
-  const startDateLabel = el('label', '', 'Start date'); startDateLabel.htmlFor = 'task-start-date';
-  const startDate = el('input'); startDate.id = 'task-start-date'; startDate.type = 'date'; startDate.value = task?.startDate ?? '';
-  const startTimeLabel = el('label', '', 'Start time'); startTimeLabel.htmlFor = 'task-start-time';
-  const startTime = el('input'); startTime.id = 'task-start-time'; startTime.type = 'time'; startTime.value = task?.startTime ?? '';
-  const dateLabel = el('label', '', 'Due date'); dateLabel.htmlFor = 'task-due';
-  const date = el('input'); date.id = 'task-due'; date.type = 'date'; date.value = task?.dueDate ?? '';
-  const timeLabel = el('label', '', 'Due time'); timeLabel.htmlFor = 'task-time';
-  const time = el('input'); time.id = 'task-time'; time.type = 'time'; time.value = task?.dueTime ?? '';
-  const listLabel = el('label', '', 'List'); listLabel.htmlFor = 'task-list';
-  const listSelect = el('select'); listSelect.id = 'task-list';
+  const form = el('form', `task-form ${task ? 'inline-form' : ''}`);
+  const title = el('input', task ? 'title-input' : ''); title.id = 'task-title'; title.required = true; title.maxLength = 200; title.placeholder = 'What needs doing?'; title.value = task?.title ?? '';
+  title.setAttribute('aria-label', 'Task name');
+  const notes = el('textarea'); notes.id = 'task-notes'; notes.maxLength = 10000; notes.placeholder = 'Add a description…'; notes.value = task?.notes ?? '';
+  notes.setAttribute('aria-label', 'Description');
+  const startDate = el('input'); startDate.id = 'task-start-date'; startDate.type = 'date'; startDate.value = task?.startDate ?? ''; startDate.setAttribute('aria-label', 'Start date');
+  const startTime = el('input'); startTime.id = 'task-start-time'; startTime.type = 'time'; startTime.value = task?.startTime ?? ''; startTime.setAttribute('aria-label', 'Start time');
+  const date = el('input'); date.id = 'task-due'; date.type = 'date'; date.value = task?.dueDate ?? ''; date.setAttribute('aria-label', 'Due date');
+  const time = el('input'); time.id = 'task-time'; time.type = 'time'; time.value = task?.dueTime ?? ''; time.setAttribute('aria-label', 'Due time');
+  const recurrence = el('select'); recurrence.id = 'task-recurrence'; recurrence.setAttribute('aria-label', 'Repeat');
+  for (const [kind, label] of [['', 'Never'], ['daily', 'Daily'], ['weekdays', 'Weekdays'], ['weekly', 'Selected weekdays'], ['monthly', 'Selected month days']]) {
+    const option = el('option', '', label); option.value = kind; recurrence.append(option);
+  }
+  recurrence.value = task?.recurrence?.kind ?? '';
+  const dayChoices = (kind, names) => {
+    const grid = el('div', `repeat-days ${kind === 'monthly' ? 'month-days' : ''}`);
+    grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', kind === 'weekly' ? 'Repeat on weekdays' : 'Repeat on month days');
+    return { grid, inputs: names.map((name, day) => {
+      const label = el('label'); const input = el('input'); input.type = 'checkbox';
+      input.value = String(kind === 'weekly' ? day : day + 1);
+      input.checked = task?.recurrence?.kind === kind && task.recurrence.days.includes(Number(input.value));
+      label.append(input, document.createTextNode(String(name))); grid.append(label); return input;
+    }) };
+  };
+  const weekdays = dayChoices('weekly', ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+  const monthDays = dayChoices('monthly', Array.from({ length: 31 }, (_, index) => index + 1));
+  const repeatControls = el('div', 'repeat-controls'); repeatControls.append(recurrence, weekdays.grid, monthDays.grid);
+  const repeatRow = el('div'); repeatRow.append(el('strong', '', 'Repeat'), repeatControls);
+  const showDays = () => { weekdays.grid.hidden = recurrence.value !== 'weekly'; monthDays.grid.hidden = recurrence.value !== 'monthly'; };
+  recurrence.addEventListener('change', showDays); showDays();
+  const listSelect = el('select'); listSelect.id = 'task-list'; listSelect.setAttribute('aria-label', 'List');
   for (const [id, name] of [['', 'No list'], ...lists.map(item => [item.id, item.name])]) {
     const option = el('option', '', name); option.value = id; listSelect.append(option);
   }
   listSelect.value = task?.listId ?? (listFilter !== 'all' && listFilter !== 'none' ? listFilter : '');
+  const save = el('button', 'primary', task ? 'Save' : 'Save task'); save.type = 'submit';
+  if (task) {
+    const top = el('div', 'detail-top'); top.append(title); form.append(top, notes);
+    const chips = el('div', 'detail-chips'); chips.append(listSelect, el('span', 'detail-chip', task.status === 'open' ? 'Open' : 'Completed')); form.append(chips);
+  } else {
+    form.append(el('h2', '', 'Add task'));
+    const titleLabel = el('label', '', 'Task name *'); titleLabel.htmlFor = title.id;
+    const notesLabel = el('label', '', 'Description'); notesLabel.htmlFor = notes.id;
+    const listLabel = el('label', '', 'List'); listLabel.htmlFor = listSelect.id;
+    form.append(titleLabel, title, notesLabel, notes, listLabel, listSelect);
+  }
+  const schedule = el('div', 'detail-schedule');
+  for (const [label, day, clock] of [['Start', startDate, startTime], ['Due', date, time]]) {
+    const row = el('div'); const inputs = el('div', 'schedule-inputs');
+    inputs.append(day, clock); row.append(el('strong', '', label), inputs); schedule.append(row);
+  }
+  schedule.append(repeatRow); form.append(schedule);
   const actions = el('div', 'form-actions');
   const cancel = el('button', 'secondary', 'Cancel'); cancel.type = 'button'; cancel.addEventListener('click', () => setView(task ? 'details' : 'welcome', task?.id));
-  const save = el('button', 'primary', 'Save task'); save.type = 'submit';
   if (task) {
     const remove = el('button', 'danger delete-trigger', 'Delete task'); remove.type = 'button';
     remove.addEventListener('click', () => {
@@ -270,8 +321,8 @@ function renderForm() {
     actions.append(remove);
   }
   actions.append(cancel, save);
-  form.append(titleLabel, title, notesLabel, notes, startDateLabel, startDate, startTimeLabel, startTime, dateLabel, date, timeLabel, time, listLabel, listSelect, actions);
-  form.addEventListener('submit', event => saveForm(event, task, { title, notes, startDate, startTime, date, time, listSelect, save })); detail.append(form);
+  form.append(actions);
+  form.addEventListener('submit', event => saveForm(event, task, { title, notes, startDate, startTime, date, time, listSelect, recurrence, weekdays, monthDays, save })); detail.append(form);
 }
 async function deleteTask(task, button) {
   if (pendingForm?.uncertain) { status.textContent = 'Resolve the previous save before deleting this task.'; return; }
@@ -372,9 +423,21 @@ async function toggleTask(task, button) {
 async function saveForm(event, task, controls) {
   event.preventDefault();
   if (pendingDelete) { status.textContent = 'Resolve the pending deletion before saving this task.'; return; }
+  let recurrence = null;
+  const kind = controls.recurrence.value;
+  if (kind) {
+    recurrence = { kind };
+    if (kind === 'weekly' || kind === 'monthly') {
+      recurrence.days = (kind === 'weekly' ? controls.weekdays : controls.monthDays).inputs
+        .filter(input => input.checked).map(input => Number(input.value));
+      if (!recurrence.days.length) {
+        status.textContent = kind === 'weekly' ? 'Choose at least one weekday.' : 'Choose at least one month day.'; return;
+      }
+    }
+  }
   const args = { title: controls.title.value.trim(), notes: controls.notes.value,
     startDate: controls.startDate.value || null, startTime: controls.startTime.value || null,
-    dueDate: controls.date.value || null, dueTime: controls.time.value || null, listId: controls.listSelect.value || null };
+    dueDate: controls.date.value || null, dueTime: controls.time.value || null, listId: controls.listSelect.value || null, recurrence };
   const signature = JSON.stringify({ id: task?.id, revision: task?.revision, args });
   if (pendingForm?.uncertain && pendingForm.signature !== signature) {
     status.textContent = 'The previous save outcome is unknown. Retry the unchanged form first.';
